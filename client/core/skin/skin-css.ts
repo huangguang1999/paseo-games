@@ -37,7 +37,8 @@ const PAGE_HEADER = `:not(${PANE})>${HEADER}:not(:has(${id("workspace-header-tit
 const EXPLORER = id("workspace-explorer-sidebar");
 const SPLIT_PANES = `${HEADER}+div:has(>${id("split-group-child")})`;
 const HEADER_HEIGHT = 36;
-const TAB = `button${idStart("workspace-tab-")}`;
+/** The sheet behind a tab's menu, as large as the window, is a button of that name too; only a tab says whether it is selected. */
+const TAB = `button${idStart("workspace-tab-")}[aria-selected]`;
 /** Where Paseo lays a state over the corner of a mark: the mark is this box's first child. */
 const MARK_BOX = ">div>div:first-child>div";
 const PALETTE_ROW = idStart("command-center-workspace-");

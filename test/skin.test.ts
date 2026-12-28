@@ -106,6 +106,10 @@ describe("file types", () => {
 });
 
 describe("the skin's style sheet", () => {
+  it("dresses tabs alone, not the sheet behind a tab's menu, which shares their name and covers the window", () => {
+    for (const worn of WORN) expect(skinCss(worn).match(/\[data-testid\^="workspace-tab-"\](?!\[aria-selected)/g)).toBeNull();
+  });
+
   it.each(WORN.map((worn) => [`${worn.game.id}, ${worn.look.mode}, ${worn.look.time}`, skinCss(worn)] as const))("%s touches nothing unless the page wears it", (_name, css) => {
     // An animation moves nothing until a rule names it, and this one is empty: it only announces tab rows.
     // The other two move what an agent at work shows; readers who ask for less motion get the still picture.
@@ -159,7 +163,7 @@ describe("the skin's style sheet", () => {
       const painted = (place: string) => rules.find((rule) => rule.includes(`${place} :is([id^="edge-fade-"]`))?.match(/stop-color:([^;}]+)/)?.[1];
       expect(painted('"user-message"]>div>div:first-child')).toBe(paper);
       expect(painted('[aria-selected="true"]+div')).toBe(paper);
-      expect(painted('button[data-testid^="workspace-tab-"]+div')).toBe(worn.look.mode === "lite" ? hover : panelAlt);
+      expect(painted('button[data-testid^="workspace-tab-"][aria-selected]+div')).toBe(worn.look.mode === "lite" ? hover : panelAlt);
     }
   });
 
