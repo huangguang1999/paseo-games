@@ -1,0 +1,29 @@
+{
+  "id": "paseo-games",
+  "name": "Paseo Games",
+  "description": "Pixel games drawn from your workspaces and agents. The first one is a farm.",
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/screenshots/map.png",
+    "assets/screenshots/chat.png",
+    "assets/screenshots/new-workspace.png",
+    "assets/screenshots/night.png",
+    "assets/screenshots/lite.png"
+  ],
+  "requirements": {
+    "paseo": ">=0.22.4"
+  },
+  "translations": {
+    "zh-CN": {
+      "name": "Paseo Games",
+      "description": "用你的工作区和 Agent 画成的像素游戏，第一个是农场。",
+      "media": [
+        "assets/screenshots/map.zh-CN.png",
+        "assets/screenshots/chat.zh-CN.png",
+        "assets/screenshots/new-workspace.zh-CN.png",
+        "assets/screenshots/night.zh-CN.png",
+        "assets/screenshots/lite.zh-CN.png"
+      ]
+    }
+  }
+}

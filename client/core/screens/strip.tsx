@@ -1,0 +1,134 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Platform } from "react-native";
+import { useWorkspace, useWorkspaces, type WorkspaceRef } from "@getpaseo/plugin/client";
+import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
+import type { Look } from "../game";
+import { useGame, useLook } from "../look-store";
+import { useText } from "../strings";
+import { currentPath, showStrip, subscribePath } from "../web/strip";
+import { useDoings } from "../world/activity";
+import { useFacts } from "../world/facts";
+import { borrowApi, useHands, useMinute } from "../world/use-world";
+import { asksReader, errandsByPlace, longestWaitFirst, placeKey, placeOf, workspaceOfPath, type Hand } from "../world/workspaces";
+
+/**
+ * Feeds the strip beside a workspace's tabs (`web/strip.ts`). Draws
+ * nothing itself. It is mounted in the sidebar and above every visible chat,
+ * so one of them is there whichever part the reader has closed; the first
+ * one mounted does the work.
+ */
+export function StripFeed() {
+  const look = useLook();
+  const leads = useLead();
+  return Platform.OS === "web" && look && leads ? <Feed look={look} /> : null;
+}
+
+const feeds: object[] = [];
+const feedListeners = new Set<() => void>();
+const announce = () => { for (const listener of [...feedListeners]) listener(); };
+const subscribeFeeds = (listener: () => void) => {
+  feedListeners.add(listener);
+  return () => { feedListeners.delete(listener); };
+};
+
+function useLead(): boolean {
+  const [me] = useState(() => ({}));
+  useEffect(() => {
+    feeds.push(me);
+    announce();
+    return () => {
+      feeds.splice(feeds.indexOf(me), 1);
+      announce();
+    };
+  }, [me]);
+  return useSyncExternalStore(subscribeFeeds, () => feeds[0] === me, () => false);
+}
+
+function Feed({ look }: { look: Look }) {
+  const path = useSyncExternalStore(subscribePath, currentPath, currentPath);
+  const place = useMemo(() => workspaceOfPath(path), [path]);
+  const here = useWorkspaces(useMemo(() => ({
+    hosts: [place?.hostId ?? ""], where: (workspace: PluginWorkspaceSnapshot) => workspace.id === place?.workspaceId,
+  }), [place]))[0];
+  useEffect(() => () => showStrip(null), []);
+  useEffect(() => { if (!here) showStrip(null); }, [here]);
+  return here ? <Strip here={here} look={look} /> : null;
+}
+
+const ASKERS = { where: asksReader, orderBy: longestWaitFirst };
+const urlOf = (kind: "agent" | "workspace", hostId: string, id: string) => `paseo://h/${encodeURIComponent(hostId)}/${kind}/${encodeURIComponent(id)}`;
+const atPlace = (hands: readonly Hand[], place: WorkspaceRef | undefined) => hands.filter((hand) => hand.hostId === place?.hostId && hand.workspaceId === place.id);
+const CALLS = ["tool", "question", "plan", "mode"] as const;
+const callOf = (kind: string | undefined) => CALLS.find((each) => each === kind) ?? "other";
+const idsOf = (hands: readonly Hand[]) => hands.filter((hand) => hand.working).map((hand) => hand.id);
+
+function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
+  const workspace = useWorkspace(here);
+  const now = useMinute();
+  const t = useText();
+  const { scene } = useGame();
+  const hands = useHands();
+  const pictured = look.mode !== "lite";
+  const mine = useMemo(() => atPlace(hands, here), [hands, here]);
+  const doings = useDoings(here.hostId, pictured ? idsOf(mine).slice(0, 4).join(" ") : "");
+  const { workspaces, stamina } = useFacts(pictured ? [here.hostId] : [])(here.hostId);
+  const place = useMemo(() => {
+    const crew = mine.map((hand) => ({ ...hand, ...doings.get(hand.id), stamina: stamina.get(hand.id) ?? null }));
+    return workspace && placeOf(workspace, crew, now, { facts: workspaces.get(here.id), errands: errandsByPlace(hands).get(placeKey(here.hostId, here.id)) });
+  }, [workspace, mine, doings, now, stamina, workspaces, hands, here]);
+
+  // This workspace's own request comes first, else the one that has waited longest elsewhere.
+  const askers = useWorkspaces(ASKERS);
+  const asksHere = askers.some((asker) => asker.key === here.key);
+  const asker = asksHere ? here : askers[0];
+  const request = useRequest(asker, idsOf(atPlace(hands, asker)).join(" "));
+  const others = askers.length - Number(asksHere);
+  const text = asksHere
+    ? [t(`calls.${callOf(request?.kind)}`), others > 0 && t("moreCalls", { count: others })].filter(Boolean).join(" · ")
+    : t("callsElsewhere", { count: others });
+  const url = asker && (request ? urlOf("agent", asker.hostId, request.agentId) : urlOf("workspace", asker.hostId, asker.id));
+
+  useEffect(() => {
+    if (!place) return showStrip(null);
+    showStrip({
+      scene, place, time: look.time, pictured, call: url ? { text, url } : null,
+      hands: mine.map((hand) => ({ id: hand.id, title: hand.title, url: urlOf("agent", hand.hostId, hand.id) })),
+    });
+  }, [scene, place, look, pictured, text, url, mine]);
+  return null;
+}
+
+/**
+ * Which of a workspace's working agents asks, and what for. Paseo's cached
+ * agents do not say, so each is read once, and again when a request comes or goes.
+ */
+function useRequest(place: WorkspaceRef | undefined, ids: string): { agentId: string; kind: string } | null {
+  const [found, setFound] = useState<{ place: string; agentId: string; kind: string } | null>(null);
+  const hostId = place?.hostId;
+  const key = place?.key;
+  useEffect(() => {
+    const api = hostId && ids ? borrowApi(hostId) : null;
+    if (!api || !key) return;
+    let live = true;
+    const agents = ids.split(" ").map((id) => api.agents.ref(id));
+    const read = async () => {
+      const kinds = await Promise.all(agents.map((agent) => agent.refresh().then(() => agent.pendingPermissions?.[0]?.kind, () => undefined)));
+      if (!live) return;
+      const at = kinds.findIndex(Boolean);
+      setFound(at === -1 ? null : { place: key, agentId: agents[at]!.id, kind: kinds[at]! });
+    };
+    void read();
+    const stops = agents.map((agent) => {
+      const subscription = agent.timeline.subscribe(({ event }) => {
+        if (event.type === "permission_requested" || event.type === "permission_resolved") void read();
+      });
+      subscription.ready.catch(() => {});
+      return subscription;
+    });
+    return () => {
+      live = false;
+      for (const stop of stops) stop();
+    };
+  }, [hostId, key, ids]);
+  return found?.place === key ? found : null;
+}

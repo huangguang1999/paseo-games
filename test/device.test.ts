@@ -1,0 +1,50 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { keptFont, keptMode, keptSounds, keptTime } from "../client/core/web/device";
+import { readSeen, writeSeen } from "../client/core/web/seen";
+
+describe("what is kept on this device", () => {
+  const stored = new Map<string, string>();
+  beforeEach(() => {
+    stored.clear();
+    const page = new EventTarget();
+    vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value) });
+    vi.stubGlobal("StorageEvent", function (type: string, { key }: { key: string }) { return Object.assign(new Event(type), { key }); });
+    for (const name of ["addEventListener", "removeEventListener", "dispatchEvent"] as const) vi.stubGlobal(name, page[name].bind(page));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("starts in standard mode, by day, in the pixel font, without sounds", () => {
+    expect([keptMode.read(), keptTime.read(), keptFont.read(), keptSounds.read()]).toEqual(["standard", "day", "pixel", "off"]);
+    stored.set("paseo-games.mode", "gone");
+    expect(keptMode.read()).toBe("standard");
+  });
+
+  it("tells every copy on the page of its own changes only", () => {
+    const [mode, time] = [vi.fn(), vi.fn()];
+    const stop = keptMode.subscribe(mode);
+    keptTime.subscribe(time);
+    keptMode.write("lite");
+    expect(keptMode.read()).toBe("lite");
+    expect([mode.mock.calls.length, time.mock.calls.length]).toEqual([1, 0]);
+    stop();
+    keptMode.write("full");
+    expect(mode).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the first choice where nothing can be kept", () => {
+    vi.stubGlobal("localStorage", undefined);
+    keptMode.write("full");
+    expect(keptMode.read()).toBe("standard");
+  });
+
+  it("knows when the news was last read, for this run only where nothing can be kept", () => {
+    const [now, day] = [Date.UTC(2026, 0, 2), 86_400_000];
+    expect(readSeen(now)).toBe(now - day);
+    writeSeen(now - 5);
+    expect(readSeen(now)).toBe(now - 5);
+    stored.set("paseo-games.news-seen", "gone");
+    expect(readSeen(now)).toBe(now - day);
+    vi.stubGlobal("localStorage", undefined);
+    expect(readSeen(now)).toBe(now - 5);
+  });
+});

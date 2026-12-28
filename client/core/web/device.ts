@@ -1,0 +1,45 @@
+/** What is kept on this device alone, and what the copies of this plugin on one page agree on. */
+
+/** One choice of a few, kept on this device. The first one stands until the reader picks, and where nothing can be kept. */
+function kept<Value extends string>(name: string, values: readonly [Value, ...Value[]]) {
+  const key = `paseo-games.${name}`;
+  return {
+    read(): Value {
+      try {
+        const stored = localStorage.getItem(key);
+        return values.find((value) => value === stored) ?? values[0];
+      } catch {
+        return values[0];
+      }
+    },
+    write(value: Value): void {
+      try {
+        localStorage.setItem(key, value);
+      } catch {}
+      // The browser tells the other windows only; this tells the other copies in this one as well.
+      dispatchEvent(new StorageEvent("storage", { key }));
+    },
+    subscribe(listener: () => void): () => void {
+      const heard = (event: StorageEvent) => { if (event.key === key) listener(); };
+      addEventListener("storage", heard);
+      return () => removeEventListener("storage", heard);
+    },
+  };
+}
+
+export const keptSounds = kept("sounds", ["off", "on"]);
+export const keptMode = kept("mode", ["standard", "lite", "full"]);
+export const keptTime = kept("time", ["day", "night"]);
+export const keptFont = kept("font", ["pixel", "system"]);
+
+/** Every connected host brings its own copy of this plugin, and each hears every host's agents. Only the first one on the page rings. */
+const ringers = (): object[] => ((globalThis as { __paseoGamesRingers?: object[] }).__paseoGamesRingers ??= []);
+
+export function joinRingers(me: object): () => void {
+  ringers().push(me);
+  return () => { ringers().splice(ringers().indexOf(me), 1); };
+}
+
+export function mayRing(me: object): boolean {
+  return ringers()[0] === me && keptSounds.read() === "on";
+}

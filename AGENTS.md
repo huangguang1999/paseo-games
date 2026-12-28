@@ -1,0 +1,60 @@
+# Working on Paseo Games
+
+A Paseo plugin that draws your workspaces and agents as a pixel game. It runs on Paseo 0.22.4 or later and uses the official plugin SDK (`@getpaseo/plugin`).
+
+## Where things are
+
+| Folder | What it holds |
+| --- | --- |
+| `client/core/game.ts` | The `Game` interface: everything a game brings. Start here. |
+| `client/core/world/` | From Paseo's workspaces and agents to the `Place` and `Worker` a game draws. No React where it can be avoided. |
+| `client/core/screens/` | The map, the desk, the sidebar rows, the strip beside a workspace's tabs. |
+| `client/core/chat/` | The steps and the receipt under a chat, and the sounds for finished, failed and waiting agents. |
+| `client/core/daily/` | Scheduled tasks (pots and television) above the map, and the daily page. |
+| `client/core/skin/` | The style sheet and the shared icons, as plain functions that return CSS. |
+| `client/core/web/` | The only code that may touch the browser (`document`, `window`, canvas, `localStorage`). |
+| `client/games/<id>/` | One game: looks, words, icons, sprites, and the scene, one file per thing it paints. |
+| `client/games.ts` | The list of games. |
+| `server/`, `shared/` | The daemon side, and the RPC contracts both sides use. |
+| `scripts/` | `assets.mjs` packs the pixel font into the server's bundle; `preview.ts` paints every scene to PNG files; `icon.ts` paints the plugin's icon. |
+| `assets/` | The pixel font, the icon, and the screenshots that `paseo-plugin.json` lists. |
+| `test/` | `games.test.ts` checks every listed game against the same rules. |
+
+Dependencies point one way: games know the core, the core never names a game.
+
+## Rules
+
+- Everything is derived from what Paseo already knows. Do not store what can be read; the daily counts are the one exception, because Paseo does not keep them.
+- Do not invent loading states, retry buttons, confirmations or explanations that nobody asked for. When a value cannot be read, leave its mark out.
+- States use Paseo's own words: needs input, failed, working, waiting, ready to review, done.
+- Every text the reader sees is in `en` and `zh`, through `defineTranslations`. `test/games.test.ts` compares the keys.
+- Client code runs on phones too: React Native primitives, no HTML elements, no browser objects outside `client/core/web/`, no `class`. Import only `react`, `react-native`, `zod`, `@tanstack/react-query`, `@getpaseo/plugin`, `/client` and `/client/ui`.
+- Pictures are painted on whole pixels. Never rotate, skew or scale a drawing by a fraction; draw another frame instead.
+- Page elements move by `transform` with `steps()` only. Canvases move through `client/core/web/clock.ts`, which stops in a hidden page and for readers who ask for less motion. Phones have no canvas: `Picture` shows them the first tick as a PNG (`client/core/picture/png.ts`), one picture at a time, so painting one must stay quick.
+- Icons that can stand side by side need drawings of their own, even when they are close in meaning: a mark or another colour on the same drawing is enough (`client/core/skin/icon-variants.ts`).
+- Paseo fades text out into the colour it gave a place itself (a folded message, the close button of a tab). A rule that lays another background there sets that fade too, with `fades` in `client/core/skin/skin-css.ts`.
+- Live events alone do not tell what began before the reader came. Follow a timeline as `followDoing` in `client/core/world/activity.ts` does: subscribe, then read the end once, and again after a reconnect.
+- A new fact about a workspace goes into `Place` or `Worker`, and every game must show it. `test/games.test.ts` paints each one.
+- A game is one theme. A plugin cannot pick a theme for the reader, so mode and time are settings of the plugin that give the same theme other colours.
+- With the plugin on several connected hosts, the page runs one copy per host. Whatever happens once per page, such as the style sheet or a sound, is done by the first copy to sign up (`client/core/web/`).
+- Same place, same picture: use `dice(seed)`, never `Math.random()` or the clock. If `scene.moves(place)` is false, the picture must not depend on `tick`.
+- `:has()` in the style sheet takes only test ids, roles and classes. A test checks this.
+- Do not read a project's files, prompts or replies for a picture, and send nothing anywhere.
+- All art is painted in code and all sounds are made for this project; there are no picture files to load. Do not copy any from an existing game.
+
+## Code
+
+- TypeScript, two spaces, double quotes, semicolons. Short functions, few layers, no option nobody uses.
+- Comments say what the code cannot: why, and what would go wrong otherwise. One line where one line does.
+- Names: a workspace is a `Place`, an agent there is a `Worker` (a `Hand` with its address), an agent's kind of work is an `Action`.
+
+## Checking
+
+```bash
+npm run check    # types and tests
+npm run assets   # after changing the font
+npm run icon     # after changing scripts/icon.ts
+npm run preview  # paints every state into preview/, to look at after changing a drawing
+```
+
+To see it: `paseo plugin install /absolute/path/to/paseo-games`, then `paseo plugin reload paseo-games` after each change, pick the game in Settings → Appearance, and its mode and time in the plugin's settings.

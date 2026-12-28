@@ -1,0 +1,180 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { BACKDROP, GROUND_TILE, LINK, NEWS, PACK_STEPS, PLANT, PLOT, POT, STRIP, lookOf, themeOf, wornFor, type AnyIconName, type Game, type Look } from "../client/core/game";
+import { createRaster } from "../client/core/picture/raster";
+import { ICON_PALETTE } from "../client/core/skin/icon-art";
+import type { Place, PlaceState } from "../client/core/world/place";
+import { GAMES } from "../client/games";
+import { aPlace, aWorker, contrast } from "./helpers";
+
+/** What every game must hold to. A new game is checked as soon as it is listed in `client/games.ts`. */
+
+const looks = GAMES.flatMap((game) => game.looks.map((look) => [`${game.id}, ${look.mode}, ${look.time}`, game, look] as const));
+const games = GAMES.map((game) => [game.id, game] as const);
+const crew = [aWorker("a"), aWorker("b", { action: "read" }), aWorker("c"), aWorker("d", { action: "git" }), aWorker("e")];
+
+describe("looks", () => {
+  it("have backgrounds of their own, by which each is told apart", () => {
+    for (const [, game, look] of looks) expect(wornFor(GAMES, ` ${themeOf(look, "", "").colors.background.toUpperCase()}`)).toEqual({ game, look });
+    for (const other of ["#ffffff", "#000000", "#18181b", ""]) expect(wornFor(GAMES, other)).toBeNull();
+  });
+
+  it.each(looks)("%s keeps text readable on every surface", (_id, _game, { palette: c }: Look) => {
+    for (const surface of [c.panel, c.panelAlt, c.paper, c.hover, c.fill]) {
+      expect(contrast(c.text, surface)).toBeGreaterThanOrEqual(7);
+      expect(contrast(c.muted, surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe.each(games)("%s", (_id, game: Game) => {
+  it("offers three modes, by day and by night", () => {
+    expect(game.looks.map((look) => `${look.mode} ${look.time}`).sort()).toEqual(
+      ["full day", "full night", "lite day", "lite night", "standard day", "standard night"]);
+    expect(lookOf(game, "full", "night")).toMatchObject({ mode: "full", time: "night" });
+  });
+
+  it("speaks English and Chinese", () => {
+    const keys = (words: object): string[] => Object.entries(words).flatMap(([key, value]) => (typeof value === "string" ? [key] : keys(value as object).map((rest) => `${key}.${rest}`)));
+    const { en, zh } = game.words.resources;
+    expect(keys(zh!)).toEqual(keys(en));
+  });
+
+  it("draws its own icons on the grid, in the shared colours", () => {
+    for (const rows of Object.values(game.icons)) {
+      expect(rows.length).toBeLessThanOrEqual(16);
+      for (const row of rows) {
+        expect(row).toHaveLength(16);
+        for (const letter of row) if (letter !== ".") expect(ICON_PALETTE).toHaveProperty(letter);
+      }
+    }
+    expect(Object.keys(game.icons)).toEqual(expect.arrayContaining(["running", "review", "input", "failed", "done", "worker", "map", "desk"] satisfies AnyIconName[]));
+  });
+
+  it("draws an agent at work in whole frames, and a wave that comes round to where it began", () => {
+    const { frames, wave } = game.working;
+    for (const rows of frames) {
+      expect(rows).toHaveLength(16);
+      for (const row of rows) expect(row).toMatch(/^.{16}$/);
+    }
+    // The line shifts by two pixels a step.
+    expect(wave[0]!.length % 2).toBe(0);
+    for (const row of wave) expect(row).toHaveLength(wave[0]!.length);
+    for (const letter of [...frames.flat(), ...wave].join("")) if (letter !== ".") expect(ICON_PALETTE).toHaveProperty(letter);
+    expect(game.icons.running).toBe(frames[0]);
+  });
+
+  const states: readonly PlaceState[] = ["needs_input", "failed", "running", "waiting", "attention", "done"];
+  const painted = ({ width, height }: { width: number; height: number }, paint: (raster: ReturnType<typeof createRaster>) => void) => {
+    const raster = createRaster(width, height);
+    paint(raster);
+    return raster.data;
+  };
+
+  /** Short, so a failed comparison stays readable. */
+  const print = (data: Uint8ClampedArray) => createHash("sha1").update(data).digest("hex").slice(0, 12);
+
+  it("paints every state, crew and hour without a missing colour", () => {
+    for (const time of ["day", "night"] as const) for (const state of states) for (const size of [0, 1, 2, 5]) for (const wait of [0, 2, 4] as const) {
+      const at = aPlace({ state, wait, workers: crew.slice(0, size), pinned: size > 1, worktree: size === 1 });
+      for (const tick of [0, 13, 21, 40]) {
+        expect(painted(PLOT, (raster) => game.scene.plot(raster, at, tick, time, false)).some((value) => value > 0)).toBe(true);
+        expect(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, time)).some((value) => value > 0)).toBe(true);
+      }
+      painted(PLANT, (raster) => game.scene.plant(raster, at, time));
+    }
+  });
+
+  it("paints the same place the same way, and moves only what it says moves", () => {
+    for (const state of states) for (const wait of [0, 1, 4] as const) {
+      const at = aPlace({ state, wait, workers: [aWorker("a"), aWorker("b", { working: false })] });
+      const plot = (tick: number) => print(painted(PLOT, (raster) => game.scene.plot(raster, at, tick, "day", false)));
+      const strip = (tick: number) => print(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, "day")));
+      const named = `${state}, wait ${wait}`;
+      expect(plot(5), named).toBe(plot(5));
+      if (game.scene.moves(at)) expect([3, 4, 7, 20].some((tick) => plot(tick) !== plot(0)), named).toBe(true);
+      else for (const tick of [17, 39]) expect([plot(tick), strip(tick)], named).toEqual([plot(0), strip(0)]);
+    }
+  });
+
+  it("shows every fact about a place, and says when it moves", () => {
+    const at = (fields: Partial<Place>) => aPlace({ state: "done", workers: [aWorker("a", { working: false })], ...fields });
+    const both = (place: Place, tick: number) => [
+      print(painted(PLOT, (raster) => game.scene.plot(raster, place, tick, "day", false))),
+      print(painted(STRIP, (raster) => game.scene.strip(raster, place, tick, "day"))),
+    ];
+    const told = {
+      setup: (["running", "failed", "blocked"] as const).map((setup) => at({ setup })),
+      water: (["field", "gate", "river"] as const).map((water) => at({ water })),
+      heartbeats: [1, 2, 12].map((heartbeats) => at({ heartbeats })),
+      errands: [at({ errands: { out: 1, home: 0 } }), at({ errands: { out: 0, home: 1 } })],
+      machines: [1, 2, 12].map((machines) => at({ workers: [aWorker("a", { working: false, machines })] })),
+      asleep: [at({ state: "running", workers: [aWorker("a", { asleep: true })] }), at({ state: "running", workers: [aWorker("a")] })],
+      stamina: [0.1, 0.4, 0.9].map((stamina) => at({ state: "running", workers: [aWorker("a", { stamina })] })),
+    };
+    for (const [fact, places] of Object.entries(told)) {
+      const seen = [at({}), ...places].map((place) => both(place, 0).join());
+      expect(new Set(seen).size, fact).toBe(seen.length);
+      for (const place of places) if (!game.scene.moves(place)) for (const tick of [1, 17, 39]) expect(both(place, tick), fact).toEqual(both(place, 0));
+    }
+  });
+
+  it("gives what a worker left running a stretch of its own, which opens that worker", () => {
+    const lanes = game.scene.lanes(aPlace({ workers: [...crew, aWorker("z", { working: false, machines: 1 })] }));
+    expect(lanes.filter((lane) => lane.id === "z")).toHaveLength(1);
+    const inOrder = [...lanes].sort((a, b) => a.x - b.x);
+    inOrder.slice(1).forEach((lane, index) => expect(lane.x).toBeGreaterThanOrEqual(inOrder[index]!.x + inOrder[index]!.width));
+    expect(inOrder.at(-1)!.x + inOrder.at(-1)!.width).toBeLessThanOrEqual(STRIP.width);
+  });
+
+  it("joins two places from edge to edge", () => {
+    const data = painted(LINK, (raster) => game.scene.link(raster, "day"));
+    for (const x of [0, LINK.width - 1]) expect(Array.from({ length: LINK.height }, (_, y) => data[(y * LINK.width + x) * 4 + 3]).some((alpha) => alpha === 255)).toBe(true);
+  });
+
+  it("packs a place away step by step", () => {
+    const at = aPlace({ state: "attention", workers: crew.slice(0, 2) });
+    const steps = Array.from({ length: PACK_STEPS }, (_, step) => print(painted(PLOT, (raster) => game.scene.pack(raster, at, step, "day"))));
+    expect(new Set(steps).size).toBe(PACK_STEPS);
+  });
+
+  it("grows a scheduled task until it runs, and lets a paused one be", () => {
+    const pot = (fields: { grown: number; paused?: boolean }, tick = 0) => print(painted(POT, (raster) => game.scene.pot(raster, { seed: 7, paused: false, ...fields }, tick, "day")));
+    expect(new Set([0, 0.35, 0.65, 1].map((grown) => pot({ grown }))).size).toBe(4);
+    expect(pot({ grown: 0, paused: true })).toBe(pot({ grown: 1, paused: true }));
+    expect(pot({ grown: 0, paused: true })).not.toBe(pot({ grown: 0 }));
+    for (const tick of [1, 17, 39]) expect(pot({ grown: 0, paused: true }, tick)).toBe(pot({ grown: 0, paused: true }));
+  });
+
+  it("lights up for news, and holds still without any", () => {
+    const news = (lit: boolean, tick = 0) => print(painted(NEWS, (raster) => game.scene.news(raster, lit, tick, "night")));
+    expect(news(true)).not.toBe(news(false));
+    for (const tick of [1, 17, 39]) expect(news(false, tick)).toBe(news(false));
+  });
+
+  it("shows a place whose host is away otherwise", () => {
+    for (const state of states) {
+      const [here, away] = [false, true].map((gone) => print(painted(PLOT, (raster) => game.scene.plot(raster, aPlace({ state }), 0, "day", gone))));
+      expect(away, state).not.toBe(here);
+    }
+  });
+
+  it("covers the page by day and by night", () => {
+    const [day, night] = (["day", "night"] as const).map((time) => painted(BACKDROP, (raster) => game.scene.backdrop(raster, time)));
+    for (const data of [day!, night!]) expect(data.every((value, at) => at % 4 !== 3 || value === 255)).toBe(true);
+    expect(print(night!)).not.toBe(print(day!));
+  });
+
+  it("covers the ground without gaps", () => {
+    const data = painted({ width: GROUND_TILE, height: GROUND_TILE }, (raster) => game.scene.ground(raster, "day"));
+    for (let at = 3; at < data.length; at += 4) expect(data[at]).toBe(255);
+  });
+
+  it("gives each worker their own stretch of the strip", () => {
+    const lanes = game.scene.lanes(aPlace({ workers: crew }));
+    expect(lanes.map((lane) => lane.id)).toEqual(["a", "b", "c", "d"]);
+    lanes.slice(1).forEach((lane, index) => expect(lane.x).toBeGreaterThanOrEqual(lanes[index]!.x + lanes[index]!.width));
+    expect(lanes.at(-1)!.x + lanes.at(-1)!.width).toBeLessThanOrEqual(STRIP.width);
+    expect(game.scene.lanes(aPlace())).toEqual([]);
+  });
+});

@@ -1,0 +1,112 @@
+import type { Mode } from "../game";
+import { createRaster, type Raster } from "../picture/raster";
+
+/** The canvases and their shared clock. Web only: phones show still pictures. */
+
+/** Scenes are timed for six pictures a second; a slower clock skips ahead instead of slowing the picture down. */
+const PICTURE_MS = 1000 / 6;
+const TICKS: Readonly<Record<Mode, number>> = { lite: 0, standard: 2, full: 1 };
+
+/** Where every picture begins, and stays where nothing moves. */
+export const FIRST_TICK = 7;
+let tick = FIRST_TICK;
+let step = TICKS.standard;
+let timer: ReturnType<typeof setInterval> | null = null;
+const players = new Set<() => void>();
+
+const stillPage = () => document.visibilityState === "hidden" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function wind(): void {
+  const run = step > 0 && players.size > 0 && !stillPage();
+  if (timer !== null) clearInterval(timer);
+  timer = run ? setInterval(() => {
+    tick += step;
+    for (const player of [...players]) player();
+  }, PICTURE_MS * step) : null;
+}
+
+/** Sets the pace a mode moves at; lite stands still. */
+export function setPace(mode: Mode): void {
+  step = TICKS[mode];
+  wind();
+}
+
+/** Stops the clock while the page is hidden or the reader asks for less motion. Returns its cleanup. */
+export function followPage(): () => void {
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  document.addEventListener("visibilitychange", wind);
+  motion.addEventListener("change", wind);
+  return () => {
+    document.removeEventListener("visibilitychange", wind);
+    motion.removeEventListener("change", wind);
+    if (timer !== null) clearInterval(timer);
+    timer = null;
+  };
+}
+
+/** Paints one picture; what the number counts is the caller's: ticks, or the steps of a scene played once. */
+export type Paint = (raster: Raster, at: number) => void;
+
+function brush(canvas: HTMLCanvasElement, paint: Paint): ((at: number) => void) | null {
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const raster = createRaster(canvas.width, canvas.height);
+  const image = new ImageData(raster.data, raster.width, raster.height);
+  return (at) => {
+    paint(raster, at);
+    context.putImageData(image, 0, 0);
+  };
+}
+
+/** Paints a canvas now, and again on every tick while the picture moves. Returns its cleanup. */
+export function playPicture(canvas: HTMLCanvasElement, paint: Paint, moves: boolean): () => void {
+  const paintAt = brush(canvas, paint);
+  if (!paintAt) return () => {};
+  const draw = () => paintAt(tick);
+  draw();
+  if (!moves) return () => {};
+  players.add(draw);
+  if (timer === null) wind();
+  return () => {
+    players.delete(draw);
+    if (players.size === 0) wind();
+  };
+}
+
+const STEP_MS = 180;
+/** How long the last picture stays, so it is seen. */
+const REST_MS = 600;
+
+/** Plays a scene once and then says so. Where nothing moves it is over at once. Returns its cleanup. */
+export function playOnce(canvas: HTMLCanvasElement, paint: Paint, steps: number, done: () => void): () => void {
+  const paintAt = brush(canvas, paint);
+  if (!paintAt || step === 0 || stillPage()) {
+    done();
+    return () => {};
+  }
+  let next: ReturnType<typeof setTimeout>;
+  const play = (at: number) => {
+    paintAt(at);
+    next = at + 1 < steps ? setTimeout(play, STEP_MS, at + 1) : setTimeout(done, REST_MS);
+  };
+  play(0);
+  return () => clearTimeout(next);
+}
+
+/** Enlarged so a scaled screen keeps its pixels square. */
+const TILE_SCALE = 4;
+
+/** A small painting as an image address, for a background that repeats. */
+export function pictureUrl(size: number, paint: (raster: Raster) => void): string {
+  const raster = createRaster(size, size);
+  paint(raster);
+  const small = document.createElement("canvas");
+  small.width = small.height = size;
+  small.getContext("2d")!.putImageData(new ImageData(raster.data, size, size), 0, 0);
+  const large = document.createElement("canvas");
+  large.width = large.height = size * TILE_SCALE;
+  const context = large.getContext("2d")!;
+  context.imageSmoothingEnabled = false;
+  context.drawImage(small, 0, 0, large.width, large.height);
+  return large.toDataURL();
+}

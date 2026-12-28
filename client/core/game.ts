@@ -1,0 +1,177 @@
+import type { PluginThemeContribution } from "@getpaseo/plugin";
+import type { PluginText, PluginTranslations } from "@getpaseo/plugin/client";
+import type { Raster } from "./picture/raster";
+import type { IconName } from "./skin/icon-art";
+import type { Rows } from "./skin/pixel-svg";
+import type { Place } from "./world/place";
+
+/**
+ * What a game is. The core knows Paseo: it reads workspaces and agents, dresses
+ * the page and lays out the screens. A game only says how things look. Add one
+ * by writing a `Game` and listing it in `client/games.ts`.
+ */
+
+/** How much the page is dressed: `lite` keeps it quiet and still, `full` moves the most. */
+export type Mode = "lite" | "standard" | "full";
+export type Time = "day" | "night";
+
+export interface Palette {
+  /** Panel, and the quieter panel beside it. A look is known by its panel colour, so no two looks may share one. */
+  panel: string;
+  panelAlt: string;
+  /** Raised paper: bubbles, inputs, the selected row. */
+  paper: string;
+  line: string;
+  text: string;
+  muted: string;
+  faint: string;
+  accent: string;
+  hover: string;
+  /** Chips, quiet buttons and tracks; then the same pressed or standing out. */
+  fill: string;
+  fillStrong: string;
+  /** Wood: outline, body, light edge, shaded edge. */
+  outline: string;
+  wood: string;
+  woodLight: string;
+  woodShade: string;
+}
+
+/** One way a game dresses the page. The reader picks the mode and the time in the plugin's settings. */
+export interface Look {
+  mode: Mode;
+  time: Time;
+  palette: Palette;
+}
+
+/** Drawings that carry a game's own story, so every game brings them; the rest of the icons are shared. */
+export type OwnIconName = "running" | "review" | "input" | "failed" | "done" | "worker" | "map" | "desk";
+export type AnyIconName = IconName | OwnIconName;
+/** A game may also redraw any shared icon. */
+export type GameIcons = Readonly<Record<OwnIconName, Rows> & Partial<Record<IconName, Rows>>>;
+
+/** The words a game puts on what it adds to Paseo. States and buttons keep Paseo's own words. */
+export type GameWords = {
+  /** The game's theme in Settings → Appearance. By night it has a name of its own on phones, which list both. */
+  readonly theme: { readonly day: string; readonly night: string };
+  readonly map: string;
+  readonly desk: string;
+  /** What each day brought in. */
+  readonly ledger: string;
+  /** What brings the results of scheduled tasks. */
+  readonly news: string;
+  readonly openMap: string;
+  readonly openDesk: string;
+  readonly openLedger: string;
+};
+
+/** Picture sizes, in picture pixels. The core lays out the pages, so every game draws at these. */
+export const PLOT = { width: 96, height: 66 } as const;
+export const STRIP = { width: 184, height: 36 } as const;
+/** How many screen pixels one of the strip's takes. */
+export const STRIP_SCALE = 2;
+/** The strip's right end stays this low: what stands there fits below the header, so the header's buttons may lie over it. */
+export const STRIP_LOW_END = 32;
+export const PLANT = { width: 20, height: 16 } as const;
+export const GROUND_TILE = 48;
+/** The gap between two places on the map. */
+export const PLOT_GAP = 10;
+/** Crosses that gap and runs on under the second place, as far as a way that starts there. */
+export const LINK = { width: PLOT_GAP + 18, height: PLOT.height } as const;
+export const POT = { width: 24, height: 28 } as const;
+export const NEWS = { width: 28, height: 24 } as const;
+/** Covers the new workspace page, whose form lies over the middle; the headers show its top. */
+export const BACKDROP = { width: 640, height: 360 } as const;
+/** How many pictures it takes to pack a place away. */
+export const PACK_STEPS = 6;
+
+/** A scheduled task. */
+export interface Pot {
+  seed: number;
+  /** The schedule is paused, or has run for the last time. */
+  paused: boolean;
+  /** How far it is from its last run to its next, from 0 to 1. */
+  grown: number;
+}
+
+/** A stretch of the strip that opens an agent on a click: a worker, or what a worker left running. */
+export interface Lane { id: string; x: number; width: number }
+
+export interface Scene {
+  /** The picture behind the page, on every pixel. */
+  backdrop(raster: Raster, time: Time): void;
+  /** The ground under the whole map, repeated without a seam. */
+  ground(raster: Raster, time: Time): void;
+  /** One workspace on the map, on a clear ground. `away` means its host cannot be reached. */
+  plot(raster: Raster, place: Place, tick: number, time: Time, away: boolean): void;
+  /** The workspace in front, seen from the side, beside its tabs. */
+  strip(raster: Raster, place: Place, tick: number, time: Time): void;
+  lanes(place: Place): readonly Lane[];
+  /** The way from a place to the one on its right, which an agent of the first one started. Drawn from the first one's edge to a way of the second one's own. */
+  link(raster: Raster, time: Time): void;
+  /** A place just archived, being packed away; `step` runs from 0 to `PACK_STEPS - 1`, where only what it is packed in is left. */
+  pack(raster: Raster, place: Place, step: number, time: Time): void;
+  pot(raster: Raster, pot: Pot, tick: number, time: Time): void;
+  /** What brings the results of last night's scheduled tasks; lit until the reader has looked. */
+  news(raster: Raster, lit: boolean, tick: number, time: Time): void;
+  /** One finished workspace in the list of work to review. */
+  plant(raster: Raster, place: Place, time: Time): void;
+  /** Whether anything in this place moves; a still picture is painted once. */
+  moves(place: Place): boolean;
+}
+
+export interface Game {
+  id: string;
+  looks: readonly Look[];
+  words: PluginTranslations<GameWords>;
+  icons: GameIcons;
+  /** An agent at work: the frames on its mark, and one wave of the line beside it. */
+  working: { frames: readonly Rows[]; wave: Rows };
+  scene: Scene;
+  /** Trodden ground round the places of one project, laid thinly over the map's ground. */
+  soil: string;
+}
+
+export function lookOf(game: Game, mode: Mode, time: Time): Look {
+  return game.looks.find((look) => look.mode === mode && look.time === time)!;
+}
+
+/** A game as a Paseo theme, in one of its looks. */
+export function themeOf(look: Look, id: string, name: PluginText): PluginThemeContribution<PluginText> {
+  const { palette: c } = look;
+  return {
+    id,
+    name,
+    appearance: look.time === "day" ? "light" : "dark",
+    colors: {
+      background: c.panel,
+      foreground: c.text,
+      raised: c.paper,
+      control: c.panelAlt,
+      border: c.line,
+      accent: c.accent,
+      mutedForeground: c.muted,
+      ring: c.accent,
+      // Lite tells the sidebar apart by its tone; the others by a frame.
+      sidebar: look.mode === "lite" ? c.panelAlt : c.panel,
+      sidebarHover: c.hover,
+      sidebarSelected: c.paper,
+      surface3: c.fill,
+      surface4: c.fillStrong,
+      foregroundExtraMuted: c.faint,
+    },
+  };
+}
+
+/** A game and the look of it the page wears. */
+export interface Worn { game: Game; look: Look }
+
+/** The look whose background the host is painting, or null for any other theme. */
+export function wornFor(games: readonly Game[], background: string): Worn | null {
+  const value = background.trim().toLowerCase();
+  for (const game of games) {
+    const look = game.looks.find((each) => each.palette.panel === value);
+    if (look) return { game, look };
+  }
+  return null;
+}

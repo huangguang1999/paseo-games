@@ -1,0 +1,49 @@
+{
+  "name": "paseo-games",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pixel games drawn from your Paseo workspaces and agents",
+  "license": "MIT",
+  "homepage": "https://github.com/huangguang1999/paseo-games#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huangguang1999/paseo-games.git"
+  },
+  "bugs": "https://github.com/huangguang1999/paseo-games/issues",
+  "type": "module",
+  "files": [
+    "paseo-plugin.json",
+    "index.client.tsx",
+    "index.server.ts",
+    "client/",
+    "server/",
+    "shared/",
+    "assets/",
+    "OVERVIEW.md",
+    "OVERVIEW.zh-CN.md",
+    "README.zh-CN.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run -s typecheck && npm run -s test",
+    "assets": "node scripts/assets.mjs",
+    "preview": "esbuild scripts/preview.ts --bundle --platform=node --format=esm --log-level=warning --outfile=preview/preview.mjs && node preview/preview.mjs",
+    "icon": "esbuild scripts/icon.ts --bundle --platform=node --format=esm --log-level=warning --outfile=preview/icon.mjs && node preview/icon.mjs"
+  },
+  "devDependencies": {
+    "@getpaseo/client": "0.22.4",
+    "@getpaseo/plugin": "0.22.4",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^22.15.3",
+    "@types/react": "~19.2.0",
+    "esbuild": "^0.28.2",
+    "i18next": "^26.7.2",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7",
+    "zod": "^4.4.3"
+  }
+}
