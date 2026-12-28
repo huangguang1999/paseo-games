@@ -1,4 +1,6 @@
+import type { Season } from "../../../core/game";
 import type { Raster } from "../../../core/picture/raster";
+import { SEASONS } from "../seasons";
 import { OUTLINE } from "../sprites";
 import { oval } from "./nature";
 
@@ -16,8 +18,10 @@ function pane(raster: Raster, x: number, y: number, width: number, height: numbe
 }
 
 /** The big house, 88 wide and 80 high; its lower left corner stands on (`x`, `y`). */
-export function farmhouse(raster: Raster, x: number, y: number, lit: boolean): void {
-  oval(raster, x + 46, y, 50, 6, "#6fae45");
+export function farmhouse(raster: Raster, x: number, y: number, lit: boolean, season: Season = "summer"): void {
+  const s = SEASONS[season];
+  const snowed = season === "winter";
+  oval(raster, x + 46, y, 50, 6, s.shadow);
 
   // Chimney.
   raster.rect(x + 63, y - 78, 13, 26, OUTLINE);
@@ -27,6 +31,11 @@ export function farmhouse(raster: Raster, x: number, y: number, lit: boolean): v
   }
   raster.rect(x + 61, y - 80, 17, 4, OUTLINE);
   raster.rect(x + 62, y - 79, 15, 2, "#c9c6d2");
+  if (snowed) {
+    raster.rect(x + 61, y - 81, 17, 1, OUTLINE);
+    raster.rect(x + 62, y - 80, 11, 2, s.snow[2]);
+    raster.rect(x + 73, y - 80, 4, 2, s.snow[1]);
+  }
 
   // Walls of planks on a row of stones.
   raster.rect(x + 6, y - 36, 76, 37, OUTLINE);
@@ -43,12 +52,20 @@ export function farmhouse(raster: Raster, x: number, y: number, lit: boolean): v
   for (let row = 0; row < 34; row += 1) {
     const inset = Math.max(0, Math.round((33 - row) * 0.62));
     const [left, width, line] = [x + inset, 88 - inset * 2, row % 5];
-    raster.rect(left, y - 68 + row, width, 1, line === 4 ? "#a8321f" : line === 0 ? "#ee6c4a" : "#d2492f");
-    if (line !== 4) for (let joint = (Math.floor(row / 5) % 2) * 4 + 3; joint < width; joint += 8) raster.dot(left + joint, y - 68 + row, "#a8321f");
+    if (snowed) {
+      for (let col = 2; col < width - 2; col += 1) {
+        const shade = row === 33 || line === 4 || col > width * 0.72;
+        raster.dot(left + col, y - 68 + row, row === 33 && ((col >> 2) & 1) ? s.snow[0] : shade ? s.snow[1] : s.snow[2]);
+      }
+    } else {
+      raster.rect(left, y - 68 + row, width, 1, line === 4 ? "#a8321f" : line === 0 ? "#ee6c4a" : "#d2492f");
+      if (line !== 4) for (let joint = (Math.floor(row / 5) % 2) * 4 + 3; joint < width; joint += 8) raster.dot(left + joint, y - 68 + row, "#a8321f");
+    }
     raster.rect(left, y - 68 + row, 2, 1, OUTLINE);
     raster.rect(left + width - 2, y - 68 + row, 2, 1, OUTLINE);
   }
   raster.rect(x + 20, y - 70, 48, 2, OUTLINE);
+  if (snowed) raster.rect(x + 21, y - 69, 46, 1, s.snow[2]);
   raster.rect(x, y - 35, 88, 2, OUTLINE);
   raster.rect(x + 1, y - 34, 86, 1, "#6b3a1f");
 
@@ -56,7 +73,14 @@ export function farmhouse(raster: Raster, x: number, y: number, lit: boolean): v
   for (let row = 0; row < 12; row += 1) {
     const half = Math.min(12, 2 + row);
     raster.rect(x + 30 - half, y - 62 + row, half * 2, 1, OUTLINE);
-    if (row >= 2) raster.rect(x + 31 - half, y - 62 + row, half * 2 - 2, 1, "#ee6c4a");
+    if (row >= 2) raster.rect(x + 31 - half, y - 62 + row, half * 2 - 2, 1, s.dormerGable);
+    if (snowed && row >= 1) {
+      if (row <= 4) raster.rect(x + 31 - half, y - 62 + row, half * 2 - 2, 1, s.snow[2]);
+      else {
+        raster.rect(x + 31 - half, y - 62 + row, 4, 1, s.snow[2]);
+        raster.rect(x + 25 + half, y - 62 + row, 4, 1, s.snow[1]);
+      }
+    }
   }
   raster.rect(x + 21, y - 51, 18, 13, OUTLINE);
   raster.rect(x + 22, y - 51, 16, 12, "#d9a566");
@@ -84,9 +108,14 @@ export function farmhouse(raster: Raster, x: number, y: number, lit: boolean): v
     pane(raster, left, y - 28, 14, 13, lit);
     raster.rect(left - 2, y - 14, 18, 5, OUTLINE);
     raster.rect(left - 1, y - 13, 16, 3, "#8a4f28");
-    for (let flower = 0; flower < 5; flower += 1) {
-      raster.rect(left + flower * 3, y - 16, 2, 2, ["#e4573f", "#ffe07a", "#ec8fb4"][flower % 3]!);
-      raster.dot(left + 2 + flower * 3, y - 15, "#3d7d2f");
+    if (s.windowFlowers) {
+      for (let flower = 0; flower < 5; flower += 1) {
+        raster.rect(left + flower * 3, y - 16, 2, 2, s.windowFlowers[flower % 3]!);
+        raster.dot(left + 2 + flower * 3, y - 15, "#3d7d2f");
+      }
+    } else if (snowed) {
+      raster.rect(left - 1, y - 14, 11, 1, s.snow[2]);
+      raster.rect(left + 10, y - 14, 5, 1, s.snow[1]);
     }
   }
 }
@@ -100,7 +129,8 @@ export function plume(raster: Raster, x: number, y: number): void {
   }
 }
 
-export function windmill(raster: Raster, x: number, y: number): void {
+export function windmill(raster: Raster, x: number, y: number, season: Season = "summer"): void {
+  const s = SEASONS[season];
   for (let row = 0; row < 26; row += 1) {
     const half = 4 + Math.round(row * 0.16);
     raster.rect(x - half - 1, y - 26 + row, half * 2 + 2, 1, OUTLINE);
@@ -108,6 +138,14 @@ export function windmill(raster: Raster, x: number, y: number): void {
     raster.rect(x + half - 2, y - 26 + row, 2, 1, "#cbb68a");
   }
   for (let row = 0; row < 6; row += 1) raster.rect(x - 1 - row, y - 32 + row, 2 + row * 2, 1, row === 0 ? OUTLINE : "#a8321f");
+  if (season === "winter") {
+    for (let row = 1; row < 5; row += 1) {
+      raster.dot(x - 1 - row, y - 32 + row, OUTLINE);
+      raster.dot(x + row, y - 32 + row, OUTLINE);
+      raster.rect(x - row, y - 32 + row, row + 1, 1, s.snow[2]);
+      if (row > 1) raster.rect(x + 1, y - 32 + row, row - 1, 1, s.snow[1]);
+    }
+  }
   raster.rect(x - 2, y - 6, 4, 6, "#6b3a1f");
   for (const [dx, dy] of [[1, -1], [-1, -1], [1, 1], [-1, 1]] as const) for (let far = 2; far < 15; far += 1) {
     raster.dot(x + dx * far, y - 24 + dy * far, OUTLINE);
@@ -124,16 +162,33 @@ function post(raster: Raster, x: number, y: number, width: number, height: numbe
   raster.rect(x, y, width, 1, "#e8bd80");
 }
 
-export function rails(raster: Raster, x: number, y: number, width: number): void {
+export function rails(raster: Raster, x: number, y: number, width: number, season: Season = "summer"): void {
+  const s = SEASONS[season];
+  const snowed = season === "winter";
   for (const [row, color] of [[2, "#c98a48"], [7, PLANK.body]] as const) {
     raster.rect(x, y + row, width, 4, OUTLINE);
     raster.rect(x, y + row + 1, width, 2, color);
   }
-  for (let at = x; at <= x + width; at += 14) post(raster, at, y - 1, 4, 14);
+  if (snowed) {
+    raster.rect(x, y + 1, width, 1, OUTLINE);
+    raster.rect(x, y + 2, width, 1, s.snow[2]);
+    raster.rect(x, y + 3, width, 1, s.snow[1]);
+  }
+  for (let at = x; at <= x + width; at += 14) {
+    post(raster, at, y - 1, 4, 14);
+    if (snowed) {
+      raster.rect(at, y - 2, 4, 1, OUTLINE);
+      raster.rect(at, y - 1, 4, 1, s.snow[2]);
+      raster.rect(at, y, 3, 1, s.snow[2]);
+      raster.dot(at + 3, y, s.snow[1]);
+    }
+  }
 }
 
-export function bridge(raster: Raster, x: number, y: number, width: number): void {
-  raster.rect(x, y + 14, width, 4, "#2f5a86");
+export function bridge(raster: Raster, x: number, y: number, width: number, season: Season = "summer"): void {
+  const s = SEASONS[season];
+  const snowed = season === "winter";
+  raster.rect(x, y + 14, width, 4, s.river.bridgeShadow);
   raster.rect(x - 2, y - 1, width + 4, 16, OUTLINE);
   for (let plank = 0; plank < width; plank += 5) {
     raster.rect(x + plank, y, 5, 14, PLANK.dark);
@@ -143,6 +198,10 @@ export function bridge(raster: Raster, x: number, y: number, width: number): voi
   for (const row of [-5, 11]) {
     raster.rect(x - 3, y + row, width + 6, 4, OUTLINE);
     raster.rect(x - 3, y + row + 1, width + 6, 2, "#c98a48");
-    for (let at = x - 3; at < x + width + 4; at += 12) post(raster, at + 1, y + row - 2, 3, 8);
+    if (snowed) raster.rect(x - 2, y + row + 1, width + 4, 1, s.snow[2]);
+    for (let at = x - 3; at < x + width + 4; at += 12) {
+      post(raster, at + 1, y + row - 2, 3, 8);
+      if (snowed) raster.rect(at + 1, y + row - 2, 3, 1, s.snow[2]);
+    }
   }
 }

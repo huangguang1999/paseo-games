@@ -3,7 +3,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { BACKDROP, GROUND_TILE, LINK, NEWS, PACK_STEPS, POT, STRIP, type Pot, type Time } from "../client/core/game";
+import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, plotHeight, plotWidth, POT, STRIP, type Pot, type Season, type Time } from "../client/core/game";
 import { createRaster, type Raster } from "../client/core/picture/raster";
 import type { Place } from "../client/core/world/place";
 import { farmScene } from "../client/games/farm/scene";
@@ -240,13 +240,71 @@ function fullSheet(time: Time): Raster {
   return sheet;
 }
 
+const ALL_SEASONS: readonly Season[] = ["spring", "summer", "autumn", "winter"];
+
+function seasonPanel(season: Season, time: Time): Raster {
+  const panel = createRaster(652, 648);
+  fill(panel, "#2f1a12");
+  const title = createRaster(80, 7);
+  fill(title, "#2f1a12");
+  text(title, season.toUpperCase(), 1, 1);
+  blit(panel, magnify(title, 2), 2, 1);
+
+  const backdrop = createRaster(BACKDROP.width, BACKDROP.height);
+  farmScene.backdrop(backdrop, time, season);
+  blit(panel, backdrop, 0, 16);
+
+  const ground = createRaster(GROUND_TILE, GROUND_TILE);
+  farmScene.ground(ground, time, season);
+  const groundAt = (x: number, y: number) => {
+    const at = ((y % GROUND_TILE) * GROUND_TILE + (x % GROUND_TILE)) * 4;
+    return ground.data.subarray(at, at + 4) as unknown as readonly [number, number, number, number];
+  };
+  const flat = () => rgb(time === "day" ? "#fbf3dc" : "#241c40");
+
+  const home = createRaster(HOME.width, HOME.height);
+  farmScene.home(home, time, season);
+  const homeOnGround = createRaster(HOME.width, HOME.height);
+  blit(homeOnGround, home, 0, 0, groundAt);
+  blit(panel, magnify(homeOnGround, 2), 0, 380);
+
+  const patch = createRaster(GROUND_TILE * 4, HOME.height);
+  for (let y = 0; y < patch.height; y += 1) for (let x = 0; x < patch.width; x += 1) put(patch, x, y, groundAt(x, y));
+  blit(panel, magnify(patch, 2), 260, 380);
+
+  const sample = place({ state: "attention", pinned: true, workers: crowd(3) });
+  const free = createRaster(plotWidth(2), plotHeight(1));
+  farmScene.free(free, 7, time, season);
+  const freeOnGround = createRaster(free.width, free.height);
+  blit(freeOnGround, free, 0, 0, groundAt);
+  blit(panel, magnify(freeOnGround, 2), 0, 560);
+
+  const strip = createRaster(STRIP.width, STRIP.height);
+  farmScene.strip(strip, sample, 0, time, season);
+  const stripCard = createRaster(STRIP.width, STRIP.height);
+  blit(stripCard, strip, 0, 0, flat);
+  blit(panel, magnify(stripCard, 2), 284, 560);
+  return panel;
+}
+
+function seasonsSheet(time: Time): Raster {
+  const [wide, high] = [652, 648];
+  const sheet = createRaster(wide * 2 + 3, high * 2 + 3);
+  fill(sheet, "#6b3a1f");
+  ALL_SEASONS.forEach((season, index) => {
+    blit(sheet, seasonPanel(season, time), (index % 2) * (wide + 3), Math.floor(index / 2) * (high + 3));
+  });
+  return sheet;
+}
+
 mkdirSync(OUT, { recursive: true });
 for (const time of ["day", "night"] as const) {
   const backdrop = createRaster(BACKDROP.width, BACKDROP.height);
   farmScene.backdrop(backdrop, time, "summer");
   writeFileSync(`${OUT}/backdrop-${time}.png`, png(magnify(backdrop, 2)));
+  writeFileSync(`${OUT}/seasons-${time}.png`, png(seasonsSheet(time)));
   writeFileSync(`${OUT}/preview-${time}.png`, png(magnify(fullSheet(time))));
   for (const feature of FEATURES) writeFileSync(`${OUT}/${feature.name}-${time}.png`, png(magnify(featureSheet(feature, time, 2))));
 }
-console.log(`Wrote ${FEATURES.length * 2 + 4} PNG files to ${OUT}`);
+console.log(`Wrote ${FEATURES.length * 2 + 6} PNG files to ${OUT}`);
 

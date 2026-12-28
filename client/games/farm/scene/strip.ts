@@ -1,4 +1,4 @@
-import { STRIP, type Lane, type Time } from "../../../core/game";
+import { STRIP, type Lane, type Season, type Time } from "../../../core/game";
 import { dice } from "../../../core/picture/dice";
 import type { Raster } from "../../../core/picture/raster";
 import { machinesOf, works, type Place, type Stage, type Worker } from "../../../core/world/place";
@@ -7,7 +7,7 @@ import { badge, countBadge } from "./counter";
 import { paintRow, visitors } from "./crew";
 import { fence } from "./fence";
 import { BED, CELL, pitchOf, SOIL, weed, wet, widthOf, type Square } from "./field";
-import { GRASS } from "./ground";
+import { SEASONS } from "../seasons";
 import { machine as paintMachine } from "./machine";
 import { pigeons } from "./pigeons";
 import { construction, setupSign } from "./setup";
@@ -48,11 +48,22 @@ function staminaBar(raster: Raster, value: number, x: number, y: number): void {
 }
 
 /** The field in front from the side, one plant for each agent, on one line of grass. */
-export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time): void {
+export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time, season: Season = "summer"): void {
+  const s = SEASONS[season];
   raster.clear();
-  for (let row = 0; row < 4; row += 1) raster.rect(6 - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? "#9ad968" : GRASS);
+  for (let row = 0; row < 4; row += 1) raster.rect(6 - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? s.stripTop : s.grass);
   const machines = machinesOf(plot);
-  if (!plot.setup || plot.setup === "blocked") fence(raster, STRIP.width - 32, GROUND - 5, machines > 0 ? 17 : 32);
+  if (!plot.setup || plot.setup === "blocked") {
+    const fw = machines > 0 ? 17 : 32;
+    fence(raster, STRIP.width - 32, GROUND - 5, fw);
+    if (season === "winter") {
+      raster.rect(STRIP.width - 32, GROUND - 5, fw, 1, s.snow[2]);
+      for (let post = STRIP.width - 32; post < STRIP.width - 32 + fw; post += 8) raster.rect(post, GROUND - 6, 2, 1, s.snow[2]);
+    }
+  }
+  if (season === "winter") {
+    for (const [sx, sw] of [[9, 5], [16, 4], [156, 6], [168, 5], [177, 5]] as const) raster.rect(sx, GROUND - 1, sw, 1, s.snow[2]);
+  }
   if (machines > 0) {
     paintMachine(raster, MACHINE.x, MACHINE.y, tick);
     countBadge(raster, machines, MACHINE.x + 5, MACHINE.y - 7);
