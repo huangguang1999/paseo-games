@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useInk, useLookUnder, Words, type Ink } from "../ui";
@@ -81,9 +81,16 @@ function Receipt({ turn, summary, ink, t }: { turn: TurnState; summary: TurnSumm
   );
 }
 
+/**
+ * A plugin that draws the replies pulls what is below them up by most of the 20 Paseo leaves over its own turn row.
+ * On web it measures, and stops at a slip that comes first. A phone has nothing to measure, so there the slip stands
+ * where that row would, clear of the pull.
+ */
+const ABOVE = Platform.OS === "web" ? 8 : 20;
+
 const styles = StyleSheet.create({
   // As wide as the words above it, with a slip's torn edges; a framed board would compete with the reply.
-  slip: { marginTop: 8, marginHorizontal: 8, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderStyle: "dashed" },
+  slip: { marginTop: ABOVE, marginHorizontal: 8, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderStyle: "dashed" },
   steps: { flexDirection: "row", alignItems: "center", columnGap: 12, overflow: "hidden", minHeight: 20 },
   step: { flexDirection: "row", alignItems: "center", gap: 3 },
   line: { flexDirection: "row", alignItems: "center", gap: 8 },
