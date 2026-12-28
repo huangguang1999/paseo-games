@@ -1,4 +1,4 @@
-import { createElement, memo, useEffect, useRef, useState, type RefObject } from "react";
+import { createElement, memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Image, PixelRatio, Platform, View } from "react-native";
 import { FIRST_TICK, playOnce, playPicture, type Paint } from "../web/clock";
 import { pngUri } from "./png";
@@ -25,7 +25,8 @@ function canvasOf(ref: RefObject<HTMLCanvasElement | null>, { width, height, sca
 
 function Moving({ moves, paint, ...size }: PictureProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => (canvas.current ? playPicture(canvas.current, paint, moves) : undefined), [paint, moves, size.width, size.height]);
+  // A canvas is wiped when its size changes, so it is painted again before the page is shown.
+  useLayoutEffect(() => (canvas.current ? playPicture(canvas.current, paint, moves) : undefined), [paint, moves, size.width, size.height]);
   return canvasOf(canvas, size);
 }
 
@@ -55,6 +56,6 @@ export const Picture = memo(Platform.OS === "web" ? Moving : Still);
 /** A picture that plays its steps once. On a phone, where nothing moves, it is over at once. */
 export const PlayedOnce = memo(function PlayedOnce({ steps, paint, onDone, ...size }: Size & { steps: number; paint: Paint; onDone(): void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => (canvas.current ? playOnce(canvas.current, paint, steps, onDone) : onDone()), [paint, steps, onDone]);
+  useLayoutEffect(() => (canvas.current ? playOnce(canvas.current, paint, steps, onDone) : onDone()), [paint, steps, onDone]);
   return Platform.OS === "web" ? canvasOf(canvas, size) : null;
 });
