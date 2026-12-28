@@ -1,7 +1,7 @@
 import { STRIP, type Lane, type Time } from "../../../core/game";
 import { dice } from "../../../core/picture/dice";
 import type { Raster } from "../../../core/picture/raster";
-import { machinesOf, works, type Place, type Stage, type Worker } from "../../../core/world/place";
+import { machinesOf, queuedOf, stuck, tasksOf, works, type Place, type Stage, type Worker } from "../../../core/world/place";
 import { FLAG, INKS, OUTLINE } from "../sprites";
 import { badge, countBadge } from "./counter";
 import { paintRow, visitors } from "./crew";
@@ -9,13 +9,15 @@ import { fence } from "./fence";
 import { BED, CELL, pitchOf, SOIL, weed, wet, widthOf, type Square } from "./field";
 import { GRASS } from "./ground";
 import { machine as paintMachine } from "./machine";
+import { mine } from "./mine";
 import { pigeons } from "./pigeons";
 import { construction, setupSign } from "./setup";
 import { sprinkler } from "./sprinkler";
 import { stripWater } from "./water";
+import { BOARD, MAIL, mailbox, noticeBoard, YARD } from "./yard";
 
 export const GROUND = STRIP.height - 4;
-const MACHINE = { x: 171, y: 21 } as const;
+const MACHINE = { x: 201, y: 21 } as const;
 
 /** Who has a place in the strip when not everybody fits. */
 const FIRST: readonly Stage[] = ["asking", "failed", "starting", "new", "working", "ready", "seen"];
@@ -34,9 +36,12 @@ function squares({ workers }: Place): { shown: readonly Square[]; more: number }
 
 /** Which stretch of the strip belongs to which agent. */
 export function stripLanes(plot: Place): readonly Lane[] {
-  const lanes = squares(plot).shown.map((square) => ({ id: square.worker.id, x: square.x, width: widthOf(square) }));
-  const owner = plot.workers.find((worker) => worker.machines > 0);
-  return owner ? [...lanes, { id: owner.id, x: MACHINE.x - 1, width: 13 }] : lanes;
+  const lanes: Lane[] = squares(plot).shown.map((square) => ({ id: square.worker.id, of: "worker", x: square.x, width: widthOf(square) }));
+  const add = (of: Lane["of"], owner: Worker | undefined, place: { x: number; width: number }) => { if (owner) lanes.push({ id: owner.id, of, ...place }); };
+  add("queued", plot.workers.find(({ queued }) => queued > 0), MAIL);
+  add("tasks", plot.workers.find(({ tasks }) => tasks), BOARD);
+  add("machines", plot.workers.find(({ machines }) => machines > 0), { x: MACHINE.x - 1, width: 13 });
+  return lanes;
 }
 
 function staminaBar(raster: Raster, value: number, x: number, y: number): void {
@@ -50,16 +55,22 @@ function staminaBar(raster: Raster, value: number, x: number, y: number): void {
 /** The field in front from the side, one plant for each agent, on one line of grass. */
 export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time): void {
   raster.clear();
-  for (let row = 0; row < 4; row += 1) raster.rect(6 - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? "#9ad968" : GRASS);
+  const [tasks, queued] = [tasksOf(plot), queuedOf(plot)];
+  const left = queued > 0 ? 2 : tasks ? BOARD.x + 1 : YARD + 6;
+  for (let row = 0; row < 4; row += 1) raster.rect(left - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? "#9ad968" : GRASS);
+  if (queued > 0) mailbox(raster, queued);
+  if (tasks) noticeBoard(raster, tasks);
   const machines = machinesOf(plot);
   if (!plot.setup || plot.setup === "blocked") fence(raster, STRIP.width - 32, GROUND - 5, machines > 0 ? 17 : 32);
   if (machines > 0) {
     paintMachine(raster, MACHINE.x, MACHINE.y, tick);
     countBadge(raster, machines, MACHINE.x + 5, MACHINE.y - 7);
   }
-  if (plot.pinned) raster.sprite(FLAG, 2, GROUND - 9, INKS, { outline: OUTLINE });
+  if (plot.pinned) raster.sprite(FLAG, YARD + 2, GROUND - 9, INKS, { outline: OUTLINE });
   pigeons(raster, plot.errands, "strip", tick);
 
+  const blows = Math.max(0, ...plot.workers.filter(stuck).map(({ failures }) => failures));
+  if (blows > 0) mine(raster, plot.seed, blows, GROUND);
   raster.rect(BED.x - 2, GROUND - 1, BED.width + 4, 4, SOIL.edge);
   raster.rect(BED.x - 1, GROUND - 1, BED.width + 2, 2, plot.state === "running" && !plot.workers.some(works) ? SOIL.wet : SOIL.dry);
   const { shown, more } = squares(plot);
@@ -71,9 +82,9 @@ export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time
   paintRow(raster, plot, shown, tick, ({ stamina }, at) => { if (stamina !== null) staminaBar(raster, stamina, at.x, at.y); });
   if (more > 0) badge(raster, `+${more}`, BED.x + BED.width - (more > 9 ? 14 : 12), GROUND - 10);
   if (plot.water) stripWater(raster, plot.water, tick);
-  if (plot.heartbeats > 0) sprinkler(raster, plot.heartbeats, 157, 25, tick);
+  if (plot.heartbeats > 0) sprinkler(raster, plot.heartbeats, 187, 25, tick);
   visitors(raster, plot, shown, { x: BED.x + BED.width, bottom: GROUND }, tick);
-  if (plot.setup === "blocked") setupSign(raster, 157, 18);
-  else if (plot.setup) construction(raster, plot.setup, 153, 28, 17, tick);
+  if (plot.setup === "blocked") setupSign(raster, 187, 18);
+  else if (plot.setup) construction(raster, plot.setup, 183, 28, 17, tick);
   if (time === "night") raster.night();
 }

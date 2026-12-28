@@ -51,12 +51,12 @@ function flying(raster: Raster, x: number, y: number, travel: number, tick: numb
 
 export function pigeons(raster: Raster, errands: Errands, view: "plot" | "strip", tick: number): void {
   if (errands.out + errands.home <= 0) return;
-  const [x, y] = view === "plot" ? [raster.width - 30, 5] : [9, 23];
+  const [x, y] = view === "plot" ? [raster.width - 30, 5] : [39, 23];
   coop(raster, x, y);
   if (errands.home > 0) raster.sprite(PERCHED, x - 3, y - 6, INKS, { outline: OUTLINE, flip: true });
   if (errands.home > 1) raster.sprite(PERCHED, x + 4, y - 6, INKS, { outline: OUTLINE });
   if (errands.out > 0) {
     if (view === "plot") flying(raster, 14, 2, 14, tick);
-    else flying(raster, 2, 3, 10, tick);
+    else flying(raster, 32, 3, 10, tick);
   }
 }

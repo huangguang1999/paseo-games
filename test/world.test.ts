@@ -143,7 +143,7 @@ describe("agents as hands", () => {
   const hand = (fields: Parameters<typeof agent>[0] = {}) => readHands([handKey(agent(fields))])[0]!;
 
   it("carries a hand through its group key", () => {
-    expect(hand()).toEqual({ id: "a1", hostId: "h1", workspaceId: "w1", title: "Sow", kind: "claude", stage: "working", open: true, action: null, stamina: null, asleep: false, machines: 0, parentId: null, bornAt: Date.parse(agent().createdAt) });
+    expect(hand()).toEqual({ id: "a1", hostId: "h1", workspaceId: "w1", title: "Sow", kind: "claude", stage: "working", open: true, action: null, stamina: null, asleep: false, machines: 0, tasks: null, queued: 0, failures: 0, parentId: null, bornAt: Date.parse(agent().createdAt) });
     expect(hand({ title: null, status: "idle", provider: "kimi" })).toMatchObject({ title: "", stage: "seen", kind: "kimi" });
   });
 

@@ -3,6 +3,7 @@ import { paintBackdrop } from "../backdrop";
 import { paintEarth, paintFree, paintGrass, paintHome } from "./ground";
 import { paintLink } from "./link";
 import { packPlot } from "./pack";
+import { paintPortrait } from "./people";
 import { paintPot } from "./pot";
 import { moves } from "./moves";
 import { paintNews } from "./news";
@@ -18,6 +19,7 @@ export const farmScene: Scene = {
   plot: paintPlot,
   strip: paintStrip,
   lanes: stripLanes,
+  portrait: paintPortrait,
   plant: paintPlant,
   link: paintLink,
   pack: packPlot,

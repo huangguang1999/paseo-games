@@ -53,11 +53,11 @@ export function stripWater(raster: Raster, water: Water, tick: number): void {
     return;
   }
   if (water === "gate") {
-    raster.rect(143, 33, 14, 3, "#2f64a6");
-    raster.rect(145, 33, 8, 1, "#7cc3ec");
-    gate(raster, 152, 29, false);
+    raster.rect(173, 33, 14, 3, "#2f64a6");
+    raster.rect(175, 33, 8, 1, "#7cc3ec");
+    gate(raster, 182, 29, false);
     return;
   }
-  shimmer(raster, 152, 34, 32, tick);
-  gate(raster, 152, 29, true);
+  shimmer(raster, 182, 34, 32, tick);
+  gate(raster, 182, 29, true);
 }

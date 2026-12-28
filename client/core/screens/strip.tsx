@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import { useWorkspace, useWorkspaces, type WorkspaceRef } from "@getpaseo/plugin/client";
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
-import type { Look } from "../game";
+import type { Lane, Look } from "../game";
 import { useGame, useLook } from "../look-store";
 import { useText } from "../strings";
 import { useSeason } from "../ui";
 import { currentPath, showStrip, subscribePath } from "../web/strip";
-import { useDoings } from "../world/activity";
+import { useDoings, useQueued } from "../world/activity";
 import { useFacts } from "../world/facts";
-import { works } from "../world/place";
+import { oneLine, readLastReply, replyLine } from "../world/last-reply";
+import { stuck, works } from "../world/place";
 import { borrowApi, useHands, useMinute } from "../world/use-world";
 import { asksReader, errandsByPlace, longestWaitFirst, placeKey, placeOf, workspaceOfPath, type Hand } from "../world/workspaces";
 
@@ -60,6 +61,8 @@ function Feed({ look }: { look: Look }) {
 const ASKERS = { where: asksReader, orderBy: longestWaitFirst };
 const urlOf = (kind: "agent" | "workspace", hostId: string, id: string) => `paseo://h/${encodeURIComponent(hostId)}/${kind}/${encodeURIComponent(id)}`;
 const atPlace = (hands: readonly Hand[], place: WorkspaceRef | undefined) => hands.filter((hand) => hand.hostId === place?.hostId && hand.workspaceId === place.id);
+/** So much of an error fits beside the picture. */
+const SHORT = 60;
 const CALLS = ["tool", "question", "plan", "mode"] as const;
 const callOf = (kind: string | undefined) => CALLS.find((each) => each === kind) ?? "other";
 const idsOf = (hands: readonly Hand[]) => hands.filter(works).map((hand) => hand.id);
@@ -73,7 +76,9 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   const hands = useHands();
   const pictured = look.mode !== "lite";
   const mine = useMemo(() => atPlace(hands, here), [hands, here]);
-  const doings = useDoings(here.hostId, pictured ? idsOf(mine).slice(0, 8).join(" ") : "");
+  const working = pictured ? idsOf(mine).slice(0, 8).join(" ") : "";
+  const doings = useDoings(here.hostId, working);
+  const queued = useQueued(here.hostId, working);
   const { workspaces, stamina } = useFacts(pictured ? [here.hostId] : [])(here.hostId);
   // This workspace's own request comes first, else the one that has waited longest elsewhere.
   const askers = useWorkspaces(ASKERS);
@@ -84,23 +89,40 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   const place = useMemo(() => {
     const crew = mine.map((hand): Hand => {
       const doing = doings.get(hand.id);
-      return { ...hand, action: doing?.action ?? null, asleep: doing?.asleep ?? false, stamina: stamina.get(hand.id) ?? null, stage: hand.id === askingId ? "asking" : hand.stage };
+      return {
+        ...hand, action: doing?.action ?? null, asleep: doing?.asleep ?? false, tasks: doing?.tasks ?? null, failures: doing?.failures ?? 0,
+        queued: queued.get(hand.id) ?? 0, stamina: stamina.get(hand.id) ?? null, stage: hand.id === askingId ? "asking" : hand.stage,
+      };
     });
     return workspace && placeOf(workspace, crew, now, { facts: workspaces.get(here.id), errands: errandsByPlace(hands).get(placeKey(here.hostId, here.id)) });
-  }, [workspace, mine, doings, now, stamina, workspaces, hands, here, askingId]);
+  }, [workspace, mine, doings, queued, now, stamina, workspaces, hands, here, askingId]);
   const others = askers.length - Number(asksHere);
   const text = asksHere
     ? [t(`calls.${callOf(request?.kind)}`), others > 0 && t("moreCalls", { count: others })].filter(Boolean).join(" · ")
     : t("callsElsewhere", { count: others });
   const url = asker && (request ? urlOf("agent", asker.hostId, request.agentId) : urlOf("workspace", asker.hostId, asker.id));
+  // Who is stuck here says so while nobody asks anything.
+  const miner = url ? undefined : place?.workers.find(stuck);
+  const trouble = miner && [t("stuck", { count: miner.failures }), oneLine(doings.get(miner.id)?.failure ?? "", SHORT)].filter(Boolean).join(" · ");
+  const words = useCallback(async ({ id, of }: Lane): Promise<string | null> => {
+    const worker = place?.workers.find((each) => each.id === id);
+    if (!worker) return null;
+    if (of === "tasks") return worker.tasks && t("tasks", { ...worker.tasks });
+    if (of !== "worker") return t(of, { count: worker[of] });
+    if (stuck(worker)) return doings.get(id)?.failure ?? null;
+    const api = borrowApi(here.hostId);
+    const reply = api && await readLastReply(api, id);
+    return reply ? replyLine(reply) : null;
+  }, [place, doings, here, t]);
 
   useEffect(() => {
     if (!place) return showStrip(null);
     showStrip({
-      scene, place, time: look.time, season, pictured, call: url ? { text, url } : null,
+      scene, place, time: look.time, season, pictured, words,
+      call: url ? { text, url, stuck: false } : miner && trouble ? { text: trouble, url: urlOf("agent", here.hostId, miner.id), stuck: true } : null,
       hands: mine.map((hand) => ({ id: hand.id, title: hand.title, url: urlOf("agent", hand.hostId, hand.id) })),
     });
-  }, [scene, place, look, season, pictured, text, url, mine]);
+  }, [scene, place, look, season, pictured, text, url, mine, here, miner, trouble, words]);
   return null;
 }
 

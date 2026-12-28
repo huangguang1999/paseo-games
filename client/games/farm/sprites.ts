@@ -52,6 +52,7 @@ export const TOOLS = {
   hoe: ["SSS...", "Ss.B..", "...B..", "..B...", "..B...", ".B....", ".B...."],
   hammer: [".sssss", ".SSSSS", "...B..", "...B..", "..B...", "..B..."],
   axe: ["..SSS.", "..BSSS", "..BSS.", ".B....", ".B....", ".B...."],
+  pick: [".SSSS.", "SSB.SS", "S.B..s", "..B...", "..B...", "..B..."],
   lens: [".yyy..", "yUUUy.", "yUWUy.", "yUUUy.", ".yyy..", "....bb"],
   book: ["pp.pp.", "PWWWP.", "PWWWP.", "PPPPP."],
   can: ["..ss..", "SSSSs.", "SSSSss", "sssss."],

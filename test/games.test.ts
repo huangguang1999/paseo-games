@@ -119,6 +119,9 @@ describe.each(games)("%s", (_id, game: Game) => {
       asleep: [at({ state: "running", workers: [aWorker("a", { asleep: true })] }), at({ state: "running", workers: [aWorker("a")] })],
       stage: (["starting", "new", "working", "asking", "failed", "ready"] satisfies Stage[]).map((stage) => at({ workers: [aWorker("a", { stage })] })),
       open: [at({ workers: [aWorker("a", { stage: "seen", open: false })] })],
+      tasks: [0, 1, 3].map((done) => at({ state: "running", workers: [aWorker("a", { tasks: { done, total: 3 } })] })),
+      queued: [1, 2, 12].map((queued) => at({ state: "running", workers: [aWorker("a", { queued })] })),
+      failures: [3, 4, 12].map((failures) => at({ state: "running", workers: [aWorker("a", { failures })] })),
       stamina: [0.1, 0.4, 0.9].map((stamina) => at({ state: "running", workers: [aWorker("a", { stamina })] })),
     };
     for (const [fact, places] of Object.entries(told)) {

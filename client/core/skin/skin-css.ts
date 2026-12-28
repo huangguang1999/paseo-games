@@ -1,4 +1,4 @@
-import { STRIP, STRIP_SCALE, type AnyIconName, type Worn } from "../game";
+import { PORTRAIT, STRIP, STRIP_SCALE, type AnyIconName, type Worn } from "../game";
 import { ICON_PALETTE, NIGHT_ICON_PALETTE } from "./icon-art";
 import { FILE_TYPES, labelPalette, labelRows, SHEET } from "./file-art";
 import { drawingsOf, iconCss } from "./icon-css";
@@ -14,6 +14,8 @@ export const BODY_FONT_VAR = "--games-body-font";
 export const SCENE_VAR = "--games-scene";
 /** Runs on every tab row that appears, which is how the strip hears of one. */
 export const ROW_ANIMATION = "games-tab-row";
+/** A longer request in the strip ends in dots rather than push the picture away. */
+export const LONGEST_CALL = 300;
 /** Both move by `transform` alone, which the browser runs without touching the page's styles or layout. */
 const WORK_ANIMATION = "games-work";
 const WAVE_ANIMATION = "games-wave";
@@ -177,8 +179,10 @@ export function skinCss({ game, look }: Worn): string {
   add(`${strip}[data-aside]>canvas`, `clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 12px) calc(100% - 8px),calc(100% - 12px) calc(100% - 6px),calc(100% - 8px) calc(100% - 6px),calc(100% - 8px) calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) calc(100% - 2px),100% calc(100% - 2px),100% 100%,0 100%)`);
   add(`${strip}>div`, `position:absolute;right:0;bottom:0;width:${STRIP.width * STRIP_SCALE}px;height:32px`);
   add(`${strip}>div>div`, "position:absolute;top:0;bottom:0;pointer-events:auto;cursor:pointer;-webkit-app-region:no-drag");
-  add(`${strip}>button`, `position:absolute;top:50%;translate:0 -50%;max-width:calc(100% - 12px);height:24px;padding:0 10px;border:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:12px/24px "${PIXEL_FONT}",var(--paseo-ui-font);color:${c.panel};background:${c.accent};box-shadow:0 0 0 1px ${c.outline};cursor:pointer;pointer-events:auto;-webkit-app-region:no-drag`);
+  add(`${strip}>button`, `position:absolute;top:50%;translate:0 -50%;max-width:min(calc(100% - 12px),${LONGEST_CALL}px);height:24px;padding:0 10px;border:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:12px/24px "${PIXEL_FONT}",var(--paseo-ui-font);color:${c.panel};background:${c.accent};box-shadow:0 0 0 1px ${c.outline};cursor:pointer;pointer-events:auto;-webkit-app-region:no-drag`);
   add(`${strip}>button[data-short]`, `width:24px;padding:0;font-size:0;background:${iconImage(drawings.input, icons)} center/16px 16px no-repeat ${c.paper}`);
+  add(`${strip}>button[data-stuck]`, `background-color:${c.outline}`);
+  add(`${strip}>button[data-stuck][data-short]`, `background:${iconImage(drawings.failed, icons)} center/16px 16px no-repeat ${c.paper}`);
   add(`${strip} [hidden]`, "display:none");
   // The strip reaches up into the header, whose own buttons stay in front.
   add(HEADER, "z-index:1");
@@ -243,6 +247,15 @@ export function skinCss({ game, look }: Worn): string {
   add(PILL, `background:${c.paper}!important;border-color:transparent!important;box-shadow:inset 0 0 0 1px ${c.outline}`);
   add([...FLOATING, "[data-games-plate]"], edge);
   add("[data-games-plate]", "border-color:transparent!important");
+
+  // What the people of the strip say, in a box below it.
+  const speech = "[data-games-speech]";
+  add(speech, `position:fixed;z-index:1000;display:flex;gap:12px;align-items:center;max-width:360px;padding:10px 14px 10px 10px;background:${c.paper};color:${c.text};font:12px/20px "${PIXEL_FONT}",var(--paseo-ui-font);pointer-events:none;${edge}`);
+  add(`${speech}>canvas`, `flex:none;width:${PORTRAIT.width * 4}px;height:${PORTRAIT.height * 4}px;image-rendering:pixelated;box-shadow:0 0 0 2px ${c.outline}`);
+  add(`${speech}>div`, "min-width:0;overflow-wrap:anywhere");
+  add(`${speech} strong`, `display:block;font-weight:400;color:${c.accent}`);
+  add(`${speech} p`, "margin:2px 0 0");
+  add(`${speech} [hidden]`, "display:none");
   add(`${NEW_FORM}::before`, `content:"";position:absolute;inset:-34px -22px -30px;z-index:-1;background:${c.panel};${wood()}`);
   return rules.join("\n");
 }

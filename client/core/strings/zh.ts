@@ -38,6 +38,13 @@ export const zh: Translation = {
   calls: { tool: "等你批准工具调用", question: "有问题等你回答", plan: "有计划等你确认", mode: "等你批准切换模式", other: "有请求等你处理" },
   callsElsewhere_one: "{{count}} 个工作区需要输入",
   callsElsewhere_other: "{{count}} 个工作区需要输入",
+  stuck_one: "连续失败 {{count}} 次",
+  stuck_other: "连续失败 {{count}} 次",
+  tasks: "任务清单：完成 {{done}} 项，共 {{total}} 项",
+  queued_one: "{{count}} 条排队的消息",
+  queued_other: "{{count}} 条排队的消息",
+  machines_one: "{{count}} 个后台任务仍在运行",
+  machines_other: "{{count}} 个后台任务仍在运行",
   moreCalls_one: "另有 {{count}} 个工作区",
   moreCalls_other: "另有 {{count}} 个工作区",
 };

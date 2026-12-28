@@ -11,7 +11,7 @@ import { aPlace, aWorker, plotRaster } from "../test/helpers";
 
 const OUT = "preview";
 const SCALE = 6;
-const TILE = { width: 212, height: 128 } as const;
+const TILE = { width: 216, height: 128 } as const;
 
 type Kind = "both" | "link" | "pack" | "pot" | "news";
 interface Example {
@@ -80,6 +80,15 @@ const FEATURES: readonly Feature[] = [
     both("ASLEEP 0", { workers: [aWorker("a", { asleep: true })] }, 0),
     both("ASLEEP 1", { workers: [aWorker("a", { asleep: true })] }, 1),
     both("FOUR ASLEEP", { workers: ["a", "b", "c", "d"].map((id) => aWorker(id, { asleep: true })) }),
+  ] },
+  { name: "yard", kind: "both", examples: [
+    ...[0, 2, 5].map((done) => both(`TASKS ${done} OF 5`, { workers: [aWorker("a", { tasks: { done, total: 5 } })] })),
+    both("TASKS 17 OF 24", { workers: [aWorker("a", { tasks: { done: 17, total: 24 } })] }),
+    both("ONE LETTER", { workers: [aWorker("a", { queued: 1 })] }), both("LETTERS AND TASKS", { pinned: true, errands: { out: 1, home: 1 }, workers: [aWorker("a", { queued: 3, tasks: { done: 4, total: 9 } })] }),
+  ] },
+  { name: "mine", kind: "both", examples: [
+    both("ALONE 0", { workers: [aWorker("a", { failures: 3, stamina: 0.6 })] }, 0), both("ALONE 1", { workers: [aWorker("a", { failures: 4, stamina: 0.6 })] }, 4),
+    both("BESIDE OTHERS", { workers: [...crowd(3), aWorker("z", { failures: 12, stamina: 0.3 })] }), both("CROWD", { workers: [...crowd(6), aWorker("z", { failures: 5 })] }),
   ] },
   { name: "combined", kind: "both", examples: [
     both("ALL AWAKE", { setup: "running", water: "river", heartbeats: 10, pinned: true, worktree: true, errands: { out: 1, home: 2 },

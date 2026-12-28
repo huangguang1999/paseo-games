@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { PaseoApi } from "./paseo";
 import type { AgentTimelineItem, ToolCallTimelineItem } from "@getpaseo/protocol/agent-types";
 import { oneLine } from "./last-reply";
-import type { Action } from "./place";
+import type { Action, Tasks } from "./place";
 import { borrowApi } from "./use-world";
 
 const GIT = /^\s*(?:cd\s[^&;]*(?:&&|;)\s*)?(?:git|gh)\b/;
@@ -44,7 +44,7 @@ export interface Doing {
   action: Action | null;
   asleep: boolean;
   /** Its own list of tasks, or null without one. */
-  tasks: { done: number; total: number } | null;
+  tasks: Tasks | null;
   /** Calls that failed one after another, up to now in this turn, and how the last one failed. */
   failures: number;
   failure: string | null;

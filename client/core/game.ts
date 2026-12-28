@@ -3,7 +3,7 @@ import type { PluginText, PluginTranslations } from "@getpaseo/plugin/client";
 import type { Raster } from "./picture/raster";
 import type { IconName } from "./skin/icon-art";
 import type { Rows } from "./skin/pixel-svg";
-import type { Place } from "./world/place";
+import type { Place, Worker } from "./world/place";
 
 /**
  * What a game is. The core knows Paseo: it reads workspaces and agents, dresses
@@ -85,7 +85,7 @@ export function plotHeight(rows: number): number {
   return PLOT.head + rows * PLOT.row + PLOT.foot;
 }
 
-export const STRIP = { width: 184, height: 36 } as const;
+export const STRIP = { width: 214, height: 36 } as const;
 /** How many screen pixels one of the strip's takes. */
 export const STRIP_SCALE = 2;
 /** The strip's right end stays this low: what stands there fits below the header, so the header's buttons may lie over it. */
@@ -112,8 +112,10 @@ export interface Pot {
   grown: number;
 }
 
-/** A stretch of the strip that opens an agent on a click: a worker, or what a worker left running. */
-export interface Lane { id: string; x: number; width: number }
+/** The head of an agent, beside what it says. */
+export const PORTRAIT = { width: 14, height: 14 } as const;
+/** A stretch of the strip that tells of an agent and opens it: the agent itself, or something of its own. */
+export interface Lane { id: string; of: "worker" | "machines" | "tasks" | "queued"; x: number; width: number }
 
 export interface Scene {
   /** The picture behind the page, on every pixel. */
@@ -132,6 +134,7 @@ export interface Scene {
   strip(raster: Raster, place: Place, tick: number, time: Time, season: Season): void;
   /** Where each agent is in that picture; with too many, whoever matters most. */
   lanes(place: Place): readonly Lane[];
+  portrait(raster: Raster, worker: Worker, time: Time): void;
   /** The way from a place to the one on its right, which an agent of the first one started. */
   link(raster: Raster, time: Time): void;
   /** A place just archived, being packed away; `step` runs from 0 to `PACK_STEPS - 1`, where only what it is packed in is left. */

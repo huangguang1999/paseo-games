@@ -93,6 +93,9 @@ export function handKey(agent: Agent): string {
     stamina: null,
     asleep: false,
     machines: agent.backgroundWork.count,
+    tasks: null,
+    queued: 0,
+    failures: 0,
     parentId: agent.parentAgentId,
     bornAt: timeOf(agent.createdAt),
   };

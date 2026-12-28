@@ -7,7 +7,7 @@ export const SOIL = { dry: "#96653a", light: "#a87547", line: "#825430", edge: "
 /** The square of soil one agent has. */
 export const CELL = 16;
 /** The bed of the strip, in picture pixels. */
-export const BED = { x: 24, width: 128 } as const;
+export const BED = { x: 54, width: 128 } as const;
 /** Wide enough for the agent to stand beside its plant and not behind it. */
 const WIDE = CELL * 2;
 

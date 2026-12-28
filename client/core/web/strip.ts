@@ -1,7 +1,8 @@
 import { openExternalUrl } from "@getpaseo/plugin/client";
-import { STRIP, STRIP_LOW_END, STRIP_SCALE, type Scene, type Season, type Time } from "../game";
+import { STRIP, STRIP_LOW_END, STRIP_SCALE, type Lane, type Scene, type Season, type Time } from "../game";
 import { playPicture } from "./clock";
-import { ROW_ANIMATION } from "../skin/skin-css";
+import { createSpeech } from "./speech";
+import { LONGEST_CALL, ROW_ANIMATION } from "../skin/skin-css";
 import type { Place } from "../world/place";
 
 /**
@@ -11,7 +12,8 @@ import type { Place } from "../world/place";
  * box that already stretches to the row's end. Nothing of Paseo's is changed.
  */
 
-export interface StripCall { text: string; url: string }
+/** What wants the reader: something an agent asks, or one that is stuck. */
+export interface StripCall { text: string; url: string; stuck: boolean }
 export interface StripInfo {
   scene: Scene;
   place: Place;
@@ -21,6 +23,8 @@ export interface StripInfo {
   pictured: boolean;
   call: StripCall | null;
   hands: ReadonlyArray<{ id: string; title: string; url: string }>;
+  /** What a stretch of the picture says to the pointer. */
+  words(lane: Lane): Promise<string | null>;
 }
 
 const ROW = '[data-testid="workspace-tabs-row"]';
@@ -76,7 +80,10 @@ export function startStrip(): () => void {
   const call = document.createElement("button");
   call.type = "button";
   root.append(call, canvas, people);
+  const speech = createSpeech();
   let info: StripInfo | null = null;
+  let lanes: readonly Lane[] = [];
+  let laid = "";
   let stopPicture = () => {};
 
   const openOnClick = (event: MouseEvent) => {
@@ -84,15 +91,29 @@ export function startStrip(): () => void {
     if (url) void openExternalUrl(url);
   };
   root.addEventListener("click", openOnClick);
+  const listen = (event: Event) => {
+    const spot = event.target as HTMLElement;
+    const lane = lanes[[...people.children].indexOf(spot)];
+    const worker = info?.place.workers.find(({ id }) => id === lane?.id);
+    if (!info || !lane || !worker) return;
+    const { scene, time, words, hands } = info;
+    void speech.say(spot, { name: hands.find(({ id }) => id === lane.id)?.title ?? "", portrait: (raster) => scene.portrait(raster, worker, time), words: () => words(lane) });
+  };
+  people.addEventListener("pointerover", listen);
+  people.addEventListener("pointerleave", speech.hush);
+  people.addEventListener("click", speech.hush);
 
   const settle = () => {
     const slot = info && (info.pictured || info.call) ? findSlot() : null;
-    if (!slot) return root.remove();
+    if (!slot) {
+      speech.hush();
+      return root.remove();
+    }
     if (root.parentElement !== slot) slot.append(root);
     // The request goes first, down to its icon alone; half a picture says less than none.
     root.style.minWidth = info!.call ? `${24 + GAP * 2}px` : "";
     call.removeAttribute("data-short");
-    const asked = info!.call ? call.scrollWidth + GAP * 2 : 0;
+    const asked = info!.call ? Math.min(call.scrollWidth, LONGEST_CALL) + GAP * 2 : 0;
     canvas.hidden = people.hidden = !info!.pictured || root.clientWidth < WIDTH + asked;
     call.toggleAttribute("data-short", root.clientWidth < asked);
     // Where there is room, the picture moves out from under the header's buttons.
@@ -122,17 +143,23 @@ export function startStrip(): () => void {
     if (info?.pictured) {
       const { scene, place, time, season } = info;
       stopPicture = playPicture(canvas, (raster, tick) => scene.strip(raster, place, tick, time, season), scene.moves(place));
-      people.replaceChildren(...scene.lanes(place).map((lane) => {
-        const hand = info!.hands.find((each) => each.id === lane.id);
-        const spot = document.createElement("div");
-        spot.title = hand?.title ?? "";
-        spot.dataset.url = hand?.url ?? "";
-        spot.style.left = `${lane.x * STRIP_SCALE}px`;
-        spot.style.width = `${lane.width * STRIP_SCALE}px`;
-        return spot;
-      }));
+      lanes = scene.lanes(place);
+      // Who stands under the pointer goes on speaking while the others work.
+      const now = JSON.stringify(lanes);
+      if (now !== laid) {
+        laid = now;
+        speech.hush();
+        people.replaceChildren(...lanes.map((lane) => {
+          const spot = document.createElement("div");
+          spot.dataset.url = info!.hands.find(({ id }) => id === lane.id)?.url ?? "";
+          spot.style.left = `${lane.x * STRIP_SCALE}px`;
+          spot.style.width = `${lane.width * STRIP_SCALE}px`;
+          return spot;
+        }));
+      }
     }
     call.hidden = !info?.call;
+    call.toggleAttribute("data-stuck", info?.call?.stuck ?? false);
     call.textContent = call.title = info?.call?.text ?? "";
     call.dataset.url = info?.call?.url ?? "";
     settle();
@@ -141,6 +168,7 @@ export function startStrip(): () => void {
   return () => {
     show = null;
     stopPicture();
+    speech.hush();
     sizes.disconnect();
     document.removeEventListener("animationstart", onRow);
     root.remove();

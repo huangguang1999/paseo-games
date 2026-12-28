@@ -162,7 +162,7 @@ describe("machines", () => {
   it("adds a separate click lane for the first worker who owns a machine", () => {
     const lanes = farmScene.lanes(aPlace({ workers: [aWorker("a"), aWorker("b", { stage: "seen", machines: 2 }), aWorker("c", { machines: 3 })] }));
     expect(lanes.map((lane) => lane.id)).toEqual(["a", "b", "c", "b"]);
-    expect(lanes.at(-1)).toEqual({ id: "b", x: 170, width: 13 });
+    expect(lanes.at(-1)).toEqual({ id: "b", of: "machines", x: 200, width: 13 });
   });
 });
 

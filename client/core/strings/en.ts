@@ -38,6 +38,14 @@ export const en = {
   calls: { tool: "Approve a tool call", question: "Answer a question", plan: "Confirm a plan", mode: "Approve a mode switch", other: "Handle a request" },
   callsElsewhere_one: "{{count}} workspace needs input",
   callsElsewhere_other: "{{count}} workspaces need input",
+  /** Tool calls of one agent that failed one after another. */
+  stuck_one: "{{count}} failure in a row",
+  stuck_other: "{{count}} failures in a row",
+  tasks: "Tasks done: {{done}} of {{total}}",
+  queued_one: "{{count}} queued message",
+  queued_other: "{{count}} queued messages",
+  machines_one: "{{count}} background task still running",
+  machines_other: "{{count}} background tasks still running",
   moreCalls_one: "{{count}} more workspace",
   moreCalls_other: "{{count}} more workspaces",
 } as const;

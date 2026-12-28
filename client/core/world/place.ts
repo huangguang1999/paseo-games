@@ -59,6 +59,8 @@ export function works({ stage }: { stage: Stage }): boolean {
   return AT_WORK.has(stage);
 }
 
+export interface Tasks { done: number; total: number }
+
 export interface Worker {
   /** Also decides what is this agent's own, such as what it grows. */
   id: string;
@@ -73,6 +75,12 @@ export interface Worker {
   asleep: boolean;
   /** Commands and monitors it left running after its turn. */
   machines: number;
+  /** Its own list of tasks, while it works through one. */
+  tasks: Tasks | null;
+  /** Messages that wait until its turn is over. */
+  queued: number;
+  /** Tool calls that failed one after another, up to now. */
+  failures: number;
 }
 
 /** Agents sent out by the agents of a place, wherever they work. */
@@ -90,6 +98,22 @@ export interface Place extends WorkspaceFacts {
   pinned: boolean;
   workers: readonly Worker[];
   errands: Errands;
+}
+
+/** The tasks of everyone who keeps a list, as one. */
+export function tasksOf({ workers }: Place): Tasks | null {
+  const lists = workers.flatMap(({ tasks }) => tasks ?? []);
+  return lists.length === 0 ? null : lists.reduce((sum, { done, total }) => ({ done: sum.done + done, total: sum.total + total }));
+}
+
+export function queuedOf({ workers }: Place): number {
+  return workers.reduce((sum, worker) => sum + worker.queued, 0);
+}
+
+/** So many failures in a row are no longer part of the work: the agent is stuck. */
+const STUCK = 3;
+export function stuck({ failures }: { failures: number }): boolean {
+  return failures >= STUCK;
 }
 
 /** What is left running in a place after its turns. */
