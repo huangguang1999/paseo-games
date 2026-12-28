@@ -89,8 +89,6 @@ export interface Errands { out: number; home: number }
 export interface Place extends WorkspaceFacts {
   /** Decides what is this place's own, such as its trees and stones. */
   seed: number;
-  /** Decides what a project's places share, such as the roof's colour. */
-  family: number;
   state: PlaceState;
   wait: WaitStep;
   /** A worktree of its project, rather than the project's own folder. */

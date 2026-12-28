@@ -9,7 +9,7 @@ import { followFacts, staminaOf, workspaceFacts, type HostFacts } from "../clien
 import { readLastReply, replyLine } from "../client/core/world/last-reply";
 import { kindOf, placeState, waitStep, type Place } from "../client/core/world/place";
 import { asksReader, byPlace, comparePlaces, errandsByPlace, handKey, inSight, longestWaitFirst, onMap, placeKey, placeOf, projectGroup, readHands, readyToReview, workspaceOfPath } from "../client/core/world/workspaces";
-import { aPlace, aWorker, speak } from "./helpers";
+import { aWorker, speak } from "./helpers";
 
 const NOW = Date.parse("2026-12-28T12:00:00Z");
 const HOUR = 3_600_000;
@@ -68,11 +68,9 @@ describe("a workspace as a place", () => {
     expect(village({ projectDisplayName: null }).title).toBe("");
   });
 
-  it("gives a project's places one family and each a seed of its own", () => {
-    const [a, b, other] = [workspace({ id: "a", kind: "worktree", pinnedAt: ago(1) }), workspace({ id: "b" }), workspace({ id: "a", projectId: "p2" })].map((each) => placeOf(each, [], NOW)) as [Place, Place, Place];
-    expect(a.family).toBe(b.family);
+  it("gives each of a project's places a seed of its own", () => {
+    const [a, b] = [workspace({ id: "a", kind: "worktree", pinnedAt: ago(1) }), workspace({ id: "b" })].map((each) => placeOf(each, [], NOW)) as [Place, Place];
     expect(a.seed).not.toBe(b.seed);
-    expect(other.family).not.toBe(a.family);
     expect([a.worktree, a.pinned, b.worktree, b.pinned]).toEqual([true, true, false, false]);
   });
 

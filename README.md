@@ -2,9 +2,9 @@
 
 [中文](README.zh-CN.md)
 
-Pixel games drawn from your [Paseo](https://paseo.sh) workspaces and agents. The first one is a farm: workspaces are plots of land, agents are farmhands, and finished work waits in the field until you harvest it.
+Pixel games drawn from your [Paseo](https://paseo.sh) workspaces and agents. The first one is a farm: a project is a piece of land, a workspace a field on it, an agent a plant with its farmhand, and finished work waits in the field until you harvest it.
 
-![The world map: every workspace is a farm](assets/screenshots/map.png)
+![The world map: every workspace is a field, every agent a plant](assets/screenshots/map.png)
 
 [OVERVIEW.md](OVERVIEW.md) shows what is in it, which data it reads and what its limits are.
 
@@ -16,7 +16,7 @@ You need Paseo 0.22.4 or later.
 paseo plugin install git:huangguang1999/paseo-games
 ```
 
-Pick **Pixel farm** in Settings → Appearance. How much changes (Lite, Standard or Full), day or night, and the interface font are in Settings → Plugins → Paseo Games. With several hosts, install it on each one.
+Pick **Pixel farm** in Settings → Appearance. How much changes (Lite, Standard or Full), day or night, the season, and the interface font are in Settings → Plugins → Paseo Games. With several hosts, install it on each one.
 
 Plugins are trusted code: they run on your machine without a sandbox. Read the source first, as you would with any plugin.
 

@@ -83,13 +83,6 @@ export const RIPE: ReadonlyArray<{ rows: Rows; inks: Inks }> = [
 
 // ---- The farm's things. ----
 
-export const TREE: Rows = [
-  "....gggggg....", "..ggGGGGGGgg..", ".gGGGYGGGGGGg.", ".gGYGGGGGGGGg.", "gGGGGGGGGgGGgg", "gGGGGGgGGGGGgg", "gGGgGGGGGGgGgg", ".gGGGGGGgGGgg.", ".ggGGgGGGGggg.",
-  "..ggggGggggg..", "....gbBbgg....", ".....bBb......", ".....bBb......", "....bbBbb.....",
-];
-export const PINE: Rows = [
-  ".....gg.....", "....gGGg....", "....gGGg....", "...gGGGgg...", "...gGGggg...", "..gGGGGggg..", "..gGGGgggg..", ".gGGGGGgggg.", ".gGGGGggggg.", "gGGGGGGggggg", "ggggggggggg.", ".....bB.....", ".....bB.....",
-];
 export const BUSH: Rows = ["...gggg...", ".ggGGGGgg.", "gGGGYGGGGg", "gGYGGGgGGg", "gGGGgGGGgg", ".gggggggg."];
 export const ROCK: Rows = ["..SSSS..", ".SSSSSs.", "SSSSSsss", "ssssssss"];
 export const STUMP: Rows = [".wwwwww.", "wBwwwwBw", "bBBBBBBb", "bBbBBbBb", ".b.bb.b."];
@@ -108,4 +101,3 @@ export const RAVEN = {
 export const RAVEN_INKS: Inks = { n: "#3a3550" };
 export const ALERT: Rows = ["WWWWWWW", "WWWRWWW", "WWWRWWW", "WWWRWWW", "WWWWWWW", "WWWRWWW", "WWWWWWW", "...W..."];
 export const SPARKLE: Rows = ["..Y..", "..Y..", "YYWYY", "..Y..", "..Y.."];
-export const SMOKE: ReadonlyArray<Rows> = [["SS", "SS"], [".SS.", "SSSS", ".SS."], [".SSS.", "SSSSS", ".SSS."]];

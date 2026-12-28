@@ -16,7 +16,7 @@ export function contrast(a: string, b: string): number {
 
 export const aWorker = (id: string, fields: Partial<Worker> = {}): Worker => ({ id, kind: "claude", stage: "working", open: true, action: null, stamina: null, asleep: false, machines: 0, tasks: null, queued: 0, failures: 0, ...fields });
 export const aPlace = (fields: Partial<Place> = {}): Place => ({
-  seed: 7, family: 11, state: "running", wait: 0, worktree: false, pinned: false, workers: [], errands: { out: 0, home: 0 }, setup: null, water: null, heartbeats: 0, ...fields,
+  seed: 7, state: "running", wait: 0, worktree: false, pinned: false, workers: [], errands: { out: 0, home: 0 }, setup: null, water: null, heartbeats: 0, ...fields,
 });
 
 /** An empty picture as large as this place needs on a map with room for three side by side. */

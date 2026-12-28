@@ -35,11 +35,12 @@ Dependencies point one way: games know the core, the core never names a game.
 - Paseo fades text out into the colour it gave a place itself (a folded message, the close button of a tab). A rule that lays another background there sets that fade too, with `fades` in `client/core/skin/skin-css.ts`.
 - Live events alone do not tell what began before the reader came. Follow a timeline as `followDoing` in `client/core/world/activity.ts` does: subscribe, then read the end once, and again after a reconnect.
 - A new fact about a workspace goes into `Place` or `Worker`, and every game must show it. `test/games.test.ts` paints each one.
-- A game is one theme. A plugin cannot pick a theme for the reader, so mode and time are settings of the plugin that give the same theme other colours.
+- A game is one theme. A plugin cannot pick a theme for the reader, so mode, time and season are settings of the plugin that give the same theme other colours and pictures.
 - With the plugin on several connected hosts, the page runs one copy per host. Whatever happens once per page, such as the style sheet or a sound, is done by the first copy to sign up (`client/core/web/`).
+- Time and season come in as arguments, from the reader's settings (`useTime`, `useSeason`). A season changes the land; people, plants and every mark of a state look the same in all four.
 - Same place, same picture: use `dice(seed)`, never `Math.random()` or the clock. If `scene.moves(place)` is false, the picture must not depend on `tick`.
 - `:has()` in the style sheet takes only test ids, roles and classes. A test checks this.
-- Do not read a project's files, prompts or replies for a picture, and send nothing anywhere.
+- Do not read a project's files, prompts or replies for a picture, and send nothing anywhere. The box a farmhand speaks in shows the beginning of its last reply as text, read when the pointer rests there and kept nowhere.
 - All art is painted in code and all sounds are made for this project; there are no picture files to load. Do not copy any from an existing game.
 
 ## Code
@@ -57,4 +58,4 @@ npm run icon     # after changing scripts/icon.ts
 npm run preview  # paints every state into preview/, to look at after changing a drawing
 ```
 
-To see it: `paseo plugin install /absolute/path/to/paseo-games`, then `paseo plugin reload paseo-games` after each change, pick the game in Settings → Appearance, and its mode and time in the plugin's settings.
+To see it: `paseo plugin install /absolute/path/to/paseo-games`, then `paseo plugin reload paseo-games` after each change, pick the game in Settings → Appearance, and its mode, time and season in the plugin's settings.

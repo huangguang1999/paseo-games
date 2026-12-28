@@ -161,7 +161,6 @@ export function placeOf(workspace: Workspace, crew: ReadonlyArray<Worker & { bor
     ...facts,
     errands,
     seed: seedOf(workspace.id),
-    family: seedOf(workspace.projectId ?? workspace.id),
     state,
     wait: waitStep(workspace.statusEnteredAt, now),
     worktree: workspace.kind === "worktree",

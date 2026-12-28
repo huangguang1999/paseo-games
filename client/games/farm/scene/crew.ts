@@ -1,6 +1,6 @@
 import type { Raster } from "../../../core/picture/raster";
 import type { Place, Worker } from "../../../core/world/place";
-import { INKS, OUTLINE, RAVEN, RAVEN_INKS, SPARKLE } from "../sprites";
+import { INKS, RAVEN, RAVEN_INKS, SPARKLE } from "../sprites";
 import { CELL, growth, wet, type Square } from "./field";
 import { sparkles } from "./moves";
 import { person, postman, sleeping, working } from "./people";
@@ -26,7 +26,7 @@ export function paintRow(raster: Raster, plot: Place, row: readonly Square[], ti
   });
 }
 
-export function raven(raster: Raster, x: number, y: number, tick: number): void {
+function raven(raster: Raster, x: number, y: number, tick: number): void {
   raster.sprite(RAVEN[tick % 14 < 9 ? "stand" : "peck"], x, y, { ...INKS, ...RAVEN_INKS }, { outline: "#8d86ad" });
 }
 

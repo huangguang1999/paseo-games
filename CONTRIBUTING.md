@@ -12,7 +12,7 @@ npm run check
 paseo plugin install /absolute/path/to/paseo-games
 ```
 
-After a change, run `paseo plugin reload paseo-games`, then pick the game in Settings → Appearance, and its mode and time in the plugin's settings.
+After a change, run `paseo plugin reload paseo-games`, then pick the game in Settings → Appearance, and its mode, time and season in the plugin's settings.
 
 `AGENTS.md` says where things are and which rules the code keeps. It is written for people and for coding agents alike.
 

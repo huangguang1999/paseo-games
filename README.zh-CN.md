@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-把你的 [Paseo](https://paseo.sh) 工作区和 Agent 画成像素游戏。第一个游戏是农场：工作区是一块块农场，Agent 是农夫，完成的工作留在田里等你收获。
+把你的 [Paseo](https://paseo.sh) 工作区和 Agent 画成像素游戏。第一个游戏是农场：项目是一片地，工作区是地里的一块田，Agent 是田里的一株植物，旁边有照看它的农夫，完成的工作留在田里等你收获。
 
-![世界地图：每个工作区是一块农场](assets/screenshots/map.zh-CN.png)
+![世界地图：每个工作区是一块田，每个 Agent 是一株植物](assets/screenshots/map.zh-CN.png)
 
 具体有哪些内容、读取哪些数据、有什么限制，见 [OVERVIEW.zh-CN.md](OVERVIEW.zh-CN.md)。
 
@@ -16,7 +16,7 @@
 paseo plugin install git:huangguang1999/paseo-games
 ```
 
-在「设置 → 外观」里选择「像素农场」。模式（简洁、标准、详细）、白天或夜晚、界面字体在「设置 → 插件 → Paseo Games」里改。有多台主机时，每台都要安装。
+在「设置 → 外观」里选择「像素农场」。模式（简洁、标准、详细）、白天或夜晚、季节、界面字体在「设置 → 插件 → Paseo Games」里改。有多台主机时，每台都要安装。
 
 插件是受信任的代码，在你的电脑上运行，没有沙箱隔离。和安装其他插件一样，请先看过源码。
 

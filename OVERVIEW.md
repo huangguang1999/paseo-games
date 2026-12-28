@@ -1,18 +1,20 @@
-Paseo Games turns your workspaces and agents into a pixel game. The first game is a farm: every workspace is a plot of land, every agent is a farmhand, and work that is waiting for you is a field ready to harvest.
+Paseo Games turns your workspaces and agents into a pixel game. The first game is a farm: every project is a piece of land, every workspace a field on it, and every agent a plant with its own farmhand. Work that is waiting for you is a plant ready to harvest.
 
 ## What you see
 
-- **World map**: all your hosts, projects and workspaces as farms. A farm shows whether its agents are working, stuck, waiting for you or done, and how long finished work has been waiting: the weeds grow. Workspaces that an agent started stand beside the one they came from, joined by a path.
-- **A strip beside the tabs**: the farm of the workspace in front, with who is doing what, how much context each agent has left, and what is still running after a turn. Click a farmhand to open that agent.
+- **World map**: all your hosts, projects and workspaces as one farm. A project with several workspaces has land of its own; projects with a single workspace share one. A workspace that an agent started stands beside the one it came from, joined by a boardwalk.
+- **Plants**: each agent grows one of 24 plants, and keeps it. Out of 100 agents about 60 grow a common one such as a parsnip, 25 an uncommon one, 12 a rare one, and 3 one of the three that exist only here. A new agent is a sprout, one at work has buds, one waiting for your review is ripe, one you have looked at has only leaves, and one that failed is withered. The longer finished work waits, the more weeds there are.
+- **A strip beside the tabs**: the field of the workspace in front, with who is doing what, how much context each agent has left, and what is still running after a turn. An agent's task list hangs on the notice board, messages that wait for the end of a turn lie in the mailbox, and an agent whose tools failed three times or more in a row works in a mine, with its latest error beside it. Rest the pointer on a farmhand to see how its last reply begins; click to open that agent.
 - **Harvest desk**: finished work in one list, with its changes and the last reply. Open it, mark it read, or archive it.
 - **In a chat**: the tools of the current turn as a row of steps, and a receipt when the turn ends.
 - **Morning television and greenhouse pots**: what your scheduled tasks brought in, and when they run next.
 - **Daily shipments**: turns, changed lines, output tokens and archived workspaces for each day.
+- **Seasons**: spring blossom, autumn leaves and winter snow follow the month, or stay on the season you pick.
 - Pixel icons, frames and marks across Paseo.
 
 ## Looks
 
-Pick **Pixel farm** in Settings → Appearance. The mode, day or night, and the interface font (pixel or system) are in the plugin's own settings; each device keeps its own.
+Pick **Pixel farm** in Settings → Appearance. The mode, day or night (or by the clock), the season, and the interface font (pixel or system) are in the plugin's own settings; each device keeps its own.
 
 | Mode | What it changes |
 | --- | --- |
@@ -31,6 +33,8 @@ With several hosts, install the same version on each one.
 ## Data
 
 Everything drawn comes from what Paseo already knows. The plugin sends nothing to any service and does not add prompts or tools to your agents. It writes one file of its own, `plugin-data/paseo-games/ledger.json` in the Paseo home, with counts per day: turns (also per provider), changed lines, output tokens, new agents and archived workspaces. It holds no messages, file names or code.
+
+The strip reads the chats of agents at work to know what they are doing, how far their task list is and which error came last, and it reads the last reply of the farmhand you rest the pointer on. It shows them and keeps none of it.
 
 The plugin SDK has no call for scheduled tasks or for marking work as read. For these two the plugin opens a short connection to the same Paseo daemon on the same machine, with the daemon's own client, and closes it afterwards.
 
