@@ -94,7 +94,7 @@ describe("plants", () => {
 describe("a field", () => {
   it("has a square for every agent on the map, and grows with them", () => {
     const sizes = [0, 1, 4, 5, 9, 17, 30].map((count) => { const { width, height } = draw("plot", { workers: Array.from({ length: count }, (_, at) => aWorker(`w${at}`)) }); return `${width}x${height}`; });
-    expect(sizes).toEqual(["68x38", "68x38", "68x38", "68x58", "140x58", "212x58", "212x78"]);
+    expect(sizes).toEqual(["68x42", "68x42", "68x42", "68x62", "140x62", "212x62", "212x82"]);
   });
 
   it("keeps the plants in the middle when the row is higher than it needs", () => {

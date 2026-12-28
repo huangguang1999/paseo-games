@@ -1,5 +1,5 @@
 import { createElement, memo, useEffect, useRef, useState, type RefObject } from "react";
-import { Dimensions, Image, PixelRatio, Platform, View } from "react-native";
+import { Image, PixelRatio, Platform, View } from "react-native";
 import { FIRST_TICK, playOnce, playPicture, type Paint } from "../web/clock";
 import { pngUri } from "./png";
 import { soon } from "./queue";
@@ -9,12 +9,10 @@ interface Size { width: number; height: number; scale: number }
 /** `first`: stands at the top of the page but comes onto it late, and is painted before the others all the same. */
 type PictureProps = Size & { moves: boolean; first?: boolean; paint: Paint };
 
-const LARGEST = 2;
-/** The largest scale at which a row of `width` dots leaves `margin` free on a phone held upright, every dot a whole number of its pixels. */
-export function scaleFor(width: number, margin: number, largest = LARGEST): number {
-  if (Platform.OS === "web") return largest;
-  const [screen, ratio] = [Dimensions.get("window"), PixelRatio.get()];
-  return Math.floor(Math.min(largest, (Math.min(screen.width, screen.height) - margin) / width) * ratio) / ratio;
+/** The largest scale at which `width` dots fit in `room`, every dot a whole number of the screen's pixels. */
+export function scaleFor(width: number, room: number, largest: number): number {
+  const ratio = PixelRatio.get();
+  return room >= width * largest ? largest : Math.max(1, Math.floor((room / width) * ratio)) / ratio;
 }
 
 /** Decoration only: the words beside it say the same. */

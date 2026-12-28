@@ -19,11 +19,10 @@ import { placeState, works, type Errands, type Place } from "../world/place";
 import { useAwayHosts, useHands, useMinute, useTime } from "../world/use-world";
 import { byPlace, comparePlaces, errandsByPlace, onMap, placeKey, placeOf, projectGroup, projectName, workspaceName, type Hand } from "../world/workspaces";
 
-/** On a phone two places stand side by side, inside the page's and a land's edges. */
-const [PAGE_EDGE, LAND_EDGE, FRAME] = [12, 8, 2];
-const SCALE = scaleFor(plotWidth(2), (PAGE_EDGE + LAND_EDGE + FRAME) * 2, 3);
-const GAP = PLOT.gap * SCALE;
-const LOT = PLOT.width * SCALE;
+const [LAND_EDGE, FRAME] = [8, 2];
+/** On each side of a land's places. */
+const EDGE = LAND_EDGE + FRAME;
+const LARGEST = 3;
 const PLACES = { where: onMap, orderBy: comparePlaces, groupBy: projectGroup };
 const STARTED = {
   where: (workspace: PluginWorkspaceSnapshot) => onMap(workspace) && workspace.parentWorkspace !== null,
@@ -33,12 +32,12 @@ const NOBODY: readonly Hand[] = [];
 
 const tiles = new Map<string, ViewStyle>();
 /** A game's ground, repeated: the grass under the whole page, or the earth of a land. */
-function tiled(game: Game, ground: "ground" | "earth", time: Time): ViewStyle {
-  const key = `${game.id} ${ground} ${time}`;
+function tiled(game: Game, ground: "ground" | "earth", time: Time, scale: number): ViewStyle {
+  const key = `${game.id} ${ground} ${time} ${scale}`;
   let style = tiles.get(key);
   if (!style) {
     const url = pictureUrl(GROUND_TILE, (raster) => game.scene[ground](raster, time));
-    style = { backgroundImage: `url(${url})`, backgroundSize: `${GROUND_TILE * SCALE}px ${GROUND_TILE * SCALE}px` } as ViewStyle;
+    style = { backgroundImage: `url(${url})`, backgroundSize: `${GROUND_TILE * scale}px ${GROUND_TILE * scale}px` } as ViewStyle;
     tiles.set(key, style);
   }
   return style;
@@ -100,19 +99,21 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
   const dug = look !== null && look.mode !== "lite";
   const grounded = Platform.OS === "web" && dug;
   const nameOf = (id: string) => hosts.find((each) => each.serverId === id)?.label ?? (id === host.id ? host.label : id);
-  const per = Math.max(2, Math.floor((width - (LAND_EDGE + FRAME) * 2 + GAP) / (LOT + GAP)));
-  const land: ViewStyle = { width: per * (LOT + GAP) - GAP + (LAND_EDGE + FRAME) * 2 };
-  if (dug) Object.assign(land, { borderColor: look.palette.wood, backgroundColor: game.earth[time] }, grounded && tiled(game, "earth", time));
+  // Two places always stand side by side; on a phone they are drawn smaller for it.
+  const scale = scaleFor(plotWidth(2), width - EDGE * 2, LARGEST);
+  const per = Math.max(2, Math.floor(((width - EDGE * 2) / scale + PLOT.gap) / (PLOT.width + PLOT.gap)));
+  const land = dug && [{ borderColor: look.palette.wood, backgroundColor: game.earth[time] }, grounded && tiled(game, "earth", time, scale)];
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, { padding: layout.compact ? PAGE_EDGE : 24 }, grounded && tiled(game, "ground", time)]}>
-        <View style={styles.top}>
-          {dug && !layout.compact && <Picture width={HOME.width} height={HOME.height} scale={2} moves={false} paint={paintHome} />}
-          <View style={styles.yard}><Yard ink={ink} time={time} compact={layout.compact} onOpen={openWorkspace ? openOwn : null} onLedger={openLedger} /></View>
-        </View>
-        <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)} style={styles.regions}>
-          {width > 0 && regions.map(([id, lands]) => (
+      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, { padding: layout.compact ? 12 : 24 }, grounded && tiled(game, "ground", time, scale)]}>
+        <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)} />
+        {width > 0 && <View style={[styles.regions, { width: plotWidth(per) * scale + EDGE * 2 }]}>
+          <View style={styles.top}>
+            {dug && per > 2 && <Picture width={HOME.width} height={HOME.height} scale={2} moves={false} paint={paintHome} />}
+            <View style={styles.yard}><Yard ink={ink} time={time} compact={per === 2} onOpen={openWorkspace ? openOwn : null} onLedger={openLedger} /></View>
+          </View>
+          {regions.map(([id, lands]) => (
             <View key={id} style={styles.region}>
               {regions.length > 1 && (
                 <Plate ink={ink} style={styles.sign}>
@@ -123,20 +124,20 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
                 <View key={key} style={[styles.land, { borderColor: ink.line }, land]}>
                   {title !== "" && <Plate ink={ink} style={[styles.sign, styles.project]}><Words ink={ink} small lines={1}>{title}</Words></Plate>}
                   {linesOf(spots, agentsAt, per).map(({ lots, rows, free }) => (
-                    <View key={lots[0]!.spot.place.key} style={styles.line}>
+                    <View key={lots[0]!.spot.place.key} style={[styles.line, { gap: PLOT.gap * scale }]}>
                       {lots.map(({ spot: { place, joined, leaving }, span }, index) => (
                         <Plot key={place.key} place={place} span={span} rows={rows} joined={joined && index > 0} alone={title === ""} hands={crews.get(placeKey(place.hostId, place.id)) ?? NOBODY}
                           facts={factsOf(id).workspaces.get(place.id)} errands={errands.get(placeKey(place.hostId, place.id))}
-                          now={now} time={time} ink={ink} t={t} scene={game.scene} onOpen={away.has(id) ? null : open} onPacked={leaving ? packed : null} />
+                          scale={scale} now={now} time={time} ink={ink} t={t} scene={game.scene} onOpen={away.has(id) ? null : open} onPacked={leaving ? packed : null} />
                       ))}
-                      {free > 0 && dug && <Free seed={seedOf(lots[0]!.spot.place.id)} span={free} rows={rows} time={time} scene={game.scene} />}
+                      {free > 0 && dug && <Free seed={seedOf(lots[0]!.spot.place.id)} span={free} rows={rows} scale={scale} time={time} scene={game.scene} />}
                     </View>
                   ))}
                 </View>
               ))}
             </View>
           ))}
-        </View>
+        </View>}
       </ScrollView>
     </View>
   );
@@ -153,8 +154,8 @@ function useAgentsAt(crews: ReadonlyMap<string, readonly Hand[]>): (place: Works
   }, [crews]);
 }
 
-const Plot = memo(function Plot({ place: ref, span, rows, joined, alone, hands, facts, errands, now, time, ink, t, scene, onOpen, onPacked }: {
-  place: WorkspaceRef; span: number; rows: number; joined: boolean; hands: readonly Hand[]; facts?: WorkspaceFacts; errands?: Errands; now: number; time: Time; ink: Ink; t: T; scene: Scene;
+const Plot = memo(function Plot({ place: ref, span, rows, joined, alone, hands, facts, errands, scale, now, time, ink, t, scene, onOpen, onPacked }: {
+  place: WorkspaceRef; span: number; rows: number; joined: boolean; hands: readonly Hand[]; facts?: WorkspaceFacts; errands?: Errands; scale: number; now: number; time: Time; ink: Ink; t: T; scene: Scene;
   /** Its project has no other place, and no sign. */
   alone: boolean;
   onOpen: ((ref: WorkspaceRef) => void) | null;
@@ -184,17 +185,17 @@ const Plot = memo(function Plot({ place: ref, span, rows, joined, alone, hands, 
   const [back, setBack] = useState(() => takePacked(ref.key));
   const unpacked = useCallback(() => setBack(false), []);
   if (!seen || !shown) return null;
-  const size = { width: plotWidth(span), height: plotHeight(rows), scale: SCALE };
+  const size = { width: plotWidth(span), height: plotHeight(rows), scale };
   const state = placeState(seen.workspace.indicator);
   const name = workspaceName(seen.workspace);
   const detail = [alone && projectName(seen.workspace), t(`states.${state}`), lasted(seen.workspace.statusEnteredAt, now, t)].filter(Boolean).join(" · ");
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${detail}`} disabled={away || onPacked !== null} onPress={() => onOpen?.(ref)}
-      style={({ pressed }) => [{ width: size.width * SCALE }, pressed && styles.pressed]}>
+      style={({ pressed }) => [{ width: size.width * scale }, pressed && styles.pressed]}>
       {onPacked ? <PlayedOnce {...size} steps={PACK_STEPS} paint={pack} onDone={packed} />
         : back ? <PlayedOnce {...size} steps={PACK_STEPS} paint={unpack} onDone={unpacked} />
           : <Picture {...size} moves={!away && scene.moves(shown)} paint={paint} />}
-      {joined && <Road scene={scene} time={time} top={(size.height - LINK.height) * SCALE} />}
+      {joined && <Road scene={scene} time={time} scale={scale} top={(size.height - LINK.height) * scale} />}
       <View style={styles.name}>
         <StateIcon state={state} ink={ink} />
         <View style={styles.words}>
@@ -206,26 +207,26 @@ const Plot = memo(function Plot({ place: ref, span, rows, joined, alone, hands, 
   );
 });
 
-function Road({ scene, time, top }: { scene: Scene; time: Time; top: number }) {
+function Road({ scene, time, scale, top }: { scene: Scene; time: Time; scale: number; top: number }) {
   const paint = useCallback((raster: Raster) => scene.link(raster, time), [scene, time]);
-  return <View style={[styles.road, { top }]}><Picture width={LINK.width} height={LINK.height} scale={SCALE} moves={false} paint={paint} /></View>;
+  return <View style={[styles.road, { top, left: -(PLOT.gap + LINK.width) / 2 * scale }]}><Picture width={LINK.width} height={LINK.height} scale={scale} moves={false} paint={paint} /></View>;
 }
 
-function Free({ seed, span, rows, scene, time }: { seed: number; span: number; rows: number; scene: Scene; time: Time }) {
+function Free({ seed, span, rows, scale, scene, time }: { seed: number; span: number; rows: number; scale: number; scene: Scene; time: Time }) {
   const paint = useCallback((raster: Raster) => scene.free(raster, seed, time), [scene, seed, time]);
-  return <Picture width={plotWidth(span)} height={plotHeight(rows)} scale={SCALE} moves={false} paint={paint} />;
+  return <Picture width={plotWidth(span)} height={plotHeight(rows)} scale={scale} moves={false} paint={paint} />;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { flexGrow: 1, gap: 20 },
+  page: { flexGrow: 1 },
   top: { flexDirection: "row", alignItems: "flex-end", gap: 24 },
   yard: { flex: 1, minWidth: 0 },
-  regions: { gap: 28 },
+  regions: { gap: 24, alignSelf: "center" },
   region: { gap: 20 },
-  land: { padding: LAND_EDGE, gap: 6, borderWidth: FRAME, alignSelf: "center" },
-  line: { flexDirection: "row", alignItems: "flex-start", gap: GAP },
-  road: { position: "absolute", left: -GAP - (LINK.width - PLOT.gap) / 2 * SCALE },
+  land: { padding: LAND_EDGE, gap: 6, borderWidth: FRAME },
+  line: { flexDirection: "row", alignItems: "flex-start" },
+  road: { position: "absolute" },
   pressed: { opacity: 0.7 },
   sign: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 3, maxWidth: "100%" },
   project: { marginTop: -LAND_EDGE - FRAME - 6 },

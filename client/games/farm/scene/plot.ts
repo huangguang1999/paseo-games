@@ -24,7 +24,8 @@ function squares(raster: Raster, { workers }: Place): Square[] {
   const columns = Math.floor(room / pitch);
   const rows = (raster.height - PLOT.head - PLOT.foot) / PLOT.row;
   const used = Math.max(1, Math.ceil(workers.length / columns));
-  const left = (raster.width - Math.min(workers.length, columns) * pitch) >> 1;
+  // A single plant stands in the middle, and its agent beside that.
+  const left = (raster.width - (workers.length === 1 ? CELL : Math.min(workers.length, columns) * pitch)) >> 1;
   const top = PLOT.head + (((rows - used) * PLOT.row) >> 1);
   return workers.map((worker, at) => ({
     worker, beside: pitch > CELL,
@@ -67,7 +68,7 @@ export function paintPlot(raster: Raster, plot: Place, tick: number, time: Time,
   if (plot.pinned) raster.sprite(FLAG, 1, 1, INKS, { outline: OUTLINE });
   if (plot.setup === "blocked") setupSign(raster, 10, PLOT.head - 10);
   else if (plot.setup) construction(raster, plot.setup, 2, PLOT.head - 6, 35, tick);
-  if (plot.heartbeats > 0) sprinkler(raster, plot.heartbeats, 14, PLOT.head - 6, tick);
+  if (plot.heartbeats > 0) sprinkler(raster, plot.heartbeats, 14, 6, tick);
   pigeons(raster, plot.errands, "plot", tick);
 
   if (packing < 2) {

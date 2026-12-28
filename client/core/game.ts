@@ -68,7 +68,7 @@ export type GameWords = {
 /** Picture sizes, in picture pixels. The core lays out the pages, so every game draws at these. */
 
 /** A place on the map: a square for each of its agents, in rows, with room above for what stands behind them. */
-export const PLOT = { width: 68, gap: 4, cell: 16, row: 20, head: 12, foot: 6 } as const;
+export const PLOT = { width: 68, gap: 4, cell: 16, row: 20, head: 16, foot: 6 } as const;
 /** Places with many agents are two or three times as wide, and then grow downwards. */
 export function plotSpan(agents: number, most: number): number {
   return Math.min(most, agents > 16 ? 3 : agents > 8 ? 2 : 1);
