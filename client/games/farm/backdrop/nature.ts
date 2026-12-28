@@ -319,6 +319,15 @@ export function trail(raster: Raster, corners: ReadonlyArray<readonly [number, n
   }
 }
 
+export function snowOnBush(raster: Raster, x: number, y: number, snow: SeasonColors["snow"]): void {
+  raster.rect(x + 3, y, 4, 1, snow[2]);
+  raster.rect(x + 1, y + 1, 7, 1, snow[2]);
+  raster.dot(x + 8, y + 1, snow[1]);
+  raster.rect(x, y + 2, 3, 1, snow[2]);
+  raster.rect(x + 5, y + 2, 2, 1, snow[1]);
+  raster.dot(x + 9, y + 2, snow[1]);
+}
+
 export function snowOnRock(raster: Raster, x: number, y: number, snow: SeasonColors["snow"]): void {
   raster.rect(x + 2, y, 3, 1, snow[2]);
   raster.dot(x + 5, y, snow[1]);

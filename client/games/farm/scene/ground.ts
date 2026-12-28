@@ -2,7 +2,7 @@ import { GROUND_TILE, HOME, PLOT, type Season, type Time } from "../../../core/g
 import { dice } from "../../../core/picture/dice";
 import type { Raster } from "../../../core/picture/raster";
 import { farmhouse } from "../backdrop/buildings";
-import { pine, snowOnRock, snowOnStump, tree } from "../backdrop/nature";
+import { pine, snowOnBush, snowOnRock, snowOnStump, tree } from "../backdrop/nature";
 import { crownOf, SEASONS } from "../seasons";
 import { BUSH, FLOWERS, INKS, OUTLINE, ROCK, STUMP } from "../sprites";
 
@@ -20,11 +20,6 @@ export function paintGrass(raster: Raster, time: Time, season: Season): void {
       if (at % 5 === 0) raster.dot((x + 1) % GROUND_TILE, y, color);
     } else {
       for (const [dx, dy] of [[0, 0], [2, 0], [1, 1]] as const) raster.dot((x + dx) % GROUND_TILE, (y + dy) % GROUND_TILE, color);
-    }
-  }
-  if (s.fallenLeaves.length > 0) {
-    for (let at = 0; at < 3; at += 1) {
-      raster.dot(roll(GROUND_TILE), roll(GROUND_TILE), s.fallenLeaves[roll(s.fallenLeaves.length)]!);
     }
   }
   if (time === "night") raster.night();
@@ -62,6 +57,12 @@ export function paintFree(raster: Raster, seed: number, time: Time, season: Seas
       for (const [dx, dy] of [[0, 0], [2, 0], [1, 1]] as const) raster.dot(x + dx, y + dy, color);
     }
   }
+  // What lies in the grass, before anything stands on it.
+  const strewn = dice(seed + 7);
+  const anywhere = () => [4 + strewn(width - 10), top + 4 + strewn(height - top - 11)] as const;
+  const count = Math.max(3, Math.round(width / 24));
+  if (s.flowers === "many") for (let at = 0; at < count; at += 1) raster.sprite(FLOWERS[strewn(FLOWERS.length)]!, ...anywhere(), INKS);
+  if (s.fallenLeaves.length > 0) for (let at = 0; at < count; at += 1) raster.rect(...anywhere(), 2, 1, s.fallenLeaves[strewn(s.fallenLeaves.length)]!);
   for (let x = 18 + roll(10); x < width - 16; x += 34 + roll(26)) {
     if (roll(3) === 0) pine(raster, x, height - 5, 18, seed + x, season);
     else tree(raster, x, height - 5, 9 + roll(3), seed + x, crownOf(s, seed + x), undefined, season);
@@ -71,17 +72,7 @@ export function paintFree(raster: Raster, seed: number, time: Time, season: Seas
     const [px, py] = [Math.min(x + 12, width - 13), height - dy];
     if (pick < 3 || s.flowers !== "none") {
       raster.sprite(thing, px, py, pick === 0 ? { ...INKS, ...s.bushInks } : INKS, thing.length > 2 ? { outline: OUTLINE } : {});
-      if (season === "winter" && pick === 1) snowOnRock(raster, px, py, s.snow);
-      if (season === "winter" && pick === 2) snowOnStump(raster, px, py, s.snow);
-    }
-  }
-  if (s.flowers === "many") {
-    for (let at = 0; at < Math.max(3, Math.round(width / 24)); at += 1) {
-      raster.sprite(FLOWERS[roll(4)]!, 4 + roll(width - 10), top + 4 + roll(height - top - 11), INKS);
-    }
-  } else if (s.fallenLeaves.length > 0) {
-    for (let at = 0; at < Math.max(3, Math.round(width / 26)); at += 1) {
-      raster.rect(4 + roll(width - 10), top + 4 + roll(height - top - 9), 2, 1, s.fallenLeaves[roll(s.fallenLeaves.length)]!);
+      if (season === "winter") [snowOnBush, snowOnRock, snowOnStump][pick]?.(raster, px, py, s.snow);
     }
   }
   if (time === "night") raster.night();

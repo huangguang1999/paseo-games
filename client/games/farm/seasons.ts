@@ -193,7 +193,7 @@ export const SEASONS: Readonly<Record<Season, SeasonColors>> = {
     windowFlowers: null,
     dormerGable: "#c48c4e",
     earthFrost: { day: "#eef4fa", night: "#6c6884" },
-    bushInks: { g: "#66788e", G: "#9fb4ca", Y: "#e4eef7" },
+    bushInks: { g: "#316654", G: "#488462", Y: "#6ea876" },
     fallenLeaves: [],
     snow: SNOW,
     river: {

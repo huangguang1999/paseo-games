@@ -120,6 +120,14 @@ describe("the skin's style sheet", () => {
     expect(css).not.toMatch(/undefined|NaN|\[object/);
   });
 
+  it("can be read on the calls beside the strip, by day and by night", () => {
+    for (const worn of WORN) for (const kind of ["", "[data-stuck]"]) {
+      const said = skinCss(worn).split("\n").filter((rule) => ["", kind].some((of) => rule.includes(`[data-games-strip]>button${of}{`))).join("");
+      const last = (property: string) => [...said.matchAll(new RegExp(`[;{]${property}:(#[0-9a-f]{6})`, "g"))].at(-1)![1]!;
+      expect(contrast(last("color"), last("background(?:-color)?")), `${worn.look.mode} ${worn.look.time} ${kind}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("draws wood for standard and full, and none for lite", () => {
     for (const worn of WORN) expect(skinCss(worn).includes("border-image")).toBe(worn.look.mode !== "lite");
   });
