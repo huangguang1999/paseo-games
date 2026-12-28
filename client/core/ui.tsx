@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextS
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginIcon } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
+import type { Look } from "./game";
 import { useLook, wornUnder } from "./look-store";
 import { drawnIcon } from "./skin/icon-svg";
 import { STATE_ICONS, type PlaceState } from "./world/place";
@@ -15,14 +16,21 @@ export interface Ink { text: string; muted: string; paper: string; line: string;
   icon(name: string, color?: string): PluginIcon;
 }
 
+const phoneWorn = (theme: PluginTheme) => (Platform.OS === "web" ? null : wornUnder(theme.colors.surface0));
+
+/** The look of what stands under this theme, on a phone too; null for any other theme. */
+export function useLookUnder(theme: PluginTheme): Look | null {
+  return useLook() ?? phoneWorn(theme)?.look ?? null;
+}
+
 export function useInk(theme: PluginTheme): Ink {
-  const look = useLook();
+  const look = useLookUnder(theme);
   return useMemo(() => {
     const { colors, fontSize: sizes } = theme;
-    const onPhone = Platform.OS === "web" ? null : wornUnder(colors.surface0);
+    const onPhone = phoneWorn(theme);
     return {
       text: colors.foreground, muted: colors.foregroundMuted, line: colors.border, danger: colors.statusDanger,
-      paper: (look ?? onPhone?.look)?.palette.paper ?? colors.surface1, size: sizes?.base ?? 14, small: sizes?.sm ?? 12,
+      paper: look?.palette.paper ?? colors.surface1, size: sizes?.base ?? 14, small: sizes?.sm ?? 12,
       icon: (name, color = colors.foregroundMuted) => (onPhone && drawnIcon(onPhone, name, color)) || name,
     };
   }, [theme, look]);

@@ -1,3 +1,5 @@
+import type { Time } from "../game";
+
 /** What is kept on this device alone, and what the copies of this plugin on one page agree on. */
 
 /** One choice of a few, kept on this device. The first one stands until the reader picks, and where nothing can be kept. */
@@ -29,8 +31,16 @@ function kept<Value extends string>(name: string, values: readonly [Value, ...Va
 
 export const keptSounds = kept("sounds", ["off", "on"]);
 export const keptMode = kept("mode", ["standard", "lite", "full"]);
-export const keptTime = kept("time", ["day", "night"]);
+export const keptTime = kept("time", ["day", "night", "clock"]);
 export const keptFont = kept("font", ["pixel", "system"]);
+
+const [SUNRISE, SUNSET] = [6, 18];
+/** Day or night as picked, or by this device's clock. */
+export function timeAt(now: Date): Time {
+  const picked = keptTime.read();
+  if (picked !== "clock") return picked;
+  return now.getHours() >= SUNRISE && now.getHours() < SUNSET ? "day" : "night";
+}
 
 /** Every connected host brings its own copy of this plugin, and each hears every host's agents. Only the first one on the page rings. */
 const ringers = (): object[] => ((globalThis as { __paseoGamesRingers?: object[] }).__paseoGamesRingers ??= []);

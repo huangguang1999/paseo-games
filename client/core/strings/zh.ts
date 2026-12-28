@@ -11,7 +11,7 @@ export const zh: Translation = {
   modeHint: "先在 设置 → 外观 里选中游戏主题，这里的选择才会生效。这些选择只保存在这台设备上。",
   modes: { lite: "简洁", standard: "标准", full: "详细" },
   time: "时间",
-  times: { day: "白天", night: "夜晚" },
+  times: { day: "白天", night: "夜晚", clock: "跟随本机时间（6 点到 18 点是白天）" },
   font: "界面字体",
   fontHint: "系统字体就是 设置 → 外观 里的界面字体，对话内容始终使用它。",
   fonts: { pixel: "像素字体", system: "系统字体" },

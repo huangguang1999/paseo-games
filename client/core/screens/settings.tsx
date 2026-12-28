@@ -17,7 +17,7 @@ export function SettingsScreen({ client }: { client: PluginClientContext }) {
           <SettingsSelect label={t("mode")} hint={t("modeHint")} value={mode} onValueChange={keptMode.write}
             options={(["lite", "standard", "full"] as const).map((value) => ({ value, label: t(`modes.${value}`) }))} />
           <SettingsSelect label={t("time")} value={time} onValueChange={keptTime.write}
-            options={(["day", "night"] as const).map((value) => ({ value, label: t(`times.${value}`) }))} />
+            options={(["day", "night", "clock"] as const).map((value) => ({ value, label: t(`times.${value}`) }))} />
           <SettingsSelect label={t("font")} hint={t("fontHint")} value={font} onValueChange={keptFont.write}
             options={(["pixel", "system"] as const).map((value) => ({ value, label: t(`fonts.${value}`) }))} />
         </SettingsCard>

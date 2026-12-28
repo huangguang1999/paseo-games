@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { Platform } from "react-native";
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginText } from "@getpaseo/plugin/client";
 import { assetRpc } from "../shared/assets";
 import { contributeChat } from "./core/chat";
 import { contributeDaily, LEDGER_SCREEN } from "./core/daily";
@@ -13,7 +13,7 @@ import { SettingsScreen } from "./core/screens/settings";
 import { DESK_SCREEN, MAP_SCREEN, SidebarEntry } from "./core/screens/sidebar";
 import { installPage } from "./core/web/dress";
 import { StripFeed } from "./core/screens/strip";
-import { keptMode, keptTime } from "./core/web/device";
+import { keptMode, keptTime, timeAt } from "./core/web/device";
 import { startStrip } from "./core/web/strip";
 import { messages } from "./core/strings";
 import { GAMES } from "./games";
@@ -43,13 +43,19 @@ function contributeTheme(client: PluginClientContext, game: Game): () => void {
     const removes = (["day", "night"] as const).map((time) => client.addTheme(themeOf(lookOf(game, "standard", time), time === "day" ? game.id : `${game.id}-${time}`, game.words.message(`theme.${time}`))));
     return () => { for (const remove of removes) void remove(); };
   }
-  const add = () => client.addTheme(themeOf(lookOf(game, keptMode.read(), keptTime.read()), game.id, game.words.message("theme.day")));
+  const now = () => lookOf(game, keptMode.read(), timeAt(new Date()));
+  const add = () => client.addTheme(themeOf(look, game.id, game.words.message("theme.day")));
+  let look = now();
   let remove = add();
   const change = () => {
+    if (now() === look) return;
+    look = now();
     void remove();
     remove = add();
   };
-  const stops = [keptMode.subscribe(change), keptTime.subscribe(change)];
+  // Nothing tells when the sun has set, nor that the computer slept through it.
+  const clock = setInterval(change, 60_000);
+  const stops = [() => clearInterval(clock), keptMode.subscribe(change), keptTime.subscribe(change)];
   return () => {
     for (const stop of stops) stop();
     void remove();
@@ -66,15 +72,21 @@ function contributePages(client: PluginClientContext): () => void {
     ...contributeDaily(client),
   ];
 
+  /** A page in the Command Center. As an action it can also be given keys in Settings → Shortcuts; it comes without any, so none of the reader's are taken. */
+  const addOpener = (page: string, title: PluginText, icon: string, keywords: readonly string[], screenId: string) => [
+    client.addAction({ id: `open.${page}`, title, icon, context: "global", run: ({ openScreen }) => openScreen({ screenId }) }),
+    client.addCommandCenterItem({ id: `open-${page}`, action: `open.${page}`, keywords }),
+  ];
+
   // These titles are read once, so another game's words need them registered again.
   let named = currentGame();
   const addEntries = () => {
     const { words } = named;
     return [
       client.addSidebarHeaderItem({ id: "games", title: words.message("map"), Component: SidebarEntry }),
-      client.addCommandCenterItem({ id: "open-map", title: words.message("openMap"), icon: "Map", context: "global", keywords: ["map", "game", "地图", "游戏"], onSelect: ({ openScreen }) => openScreen({ screenId: MAP_SCREEN }) }),
-      client.addCommandCenterItem({ id: "open-desk", title: words.message("openDesk"), icon: "ShoppingBasket", context: "global", keywords: ["review", "archive", "待查看", "归档"], onSelect: ({ openScreen }) => openScreen({ screenId: DESK_SCREEN }) }),
-      client.addCommandCenterItem({ id: "open-ledger", title: words.message("openLedger"), icon: "ScrollText", context: "global", keywords: ["ledger", "daily", "每日", "统计"], onSelect: ({ openScreen }) => openScreen({ screenId: LEDGER_SCREEN }) }),
+      ...addOpener("map", words.message("openMap"), "Map", ["map", "game", "地图", "游戏"], MAP_SCREEN),
+      ...addOpener("desk", words.message("openDesk"), "ShoppingBasket", ["review", "archive", "待查看", "归档"], DESK_SCREEN),
+      ...addOpener("ledger", words.message("openLedger"), "ScrollText", ["ledger", "daily", "每日", "统计"], LEDGER_SCREEN),
     ];
   };
   let entries = addEntries();

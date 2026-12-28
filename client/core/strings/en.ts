@@ -10,7 +10,7 @@ export const en = {
   modeHint: "Takes effect while a game is your theme in Settings → Appearance. These choices are kept on this device.",
   modes: { lite: "Lite", standard: "Standard", full: "Full" },
   time: "Time",
-  times: { day: "Day", night: "Night" },
+  times: { day: "Day", night: "Night", clock: "By the clock (day from 6 to 18)" },
   font: "Interface font",
   fontHint: "The system font is the one set in Settings → Appearance. Chats always use it.",
   fonts: { pixel: "Pixel font", system: "System font" },

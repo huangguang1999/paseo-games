@@ -2,15 +2,14 @@ import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useLook } from "../look-store";
-import { useInk, Words, type Ink } from "../ui";
+import { useInk, useLookUnder, Words, type Ink } from "../ui";
 import { ACTION_ICONS, actionCounts, amountText, durationText, fileTail, summarizeTurn, type TurnState, type TurnStep, type TurnSummary } from "./turn";
 import { useTurn } from "./use-turn";
 import { useWords, type Say } from "./words";
 
 /** Under an agent's last turn: its steps while it works, and what it brought in afterwards. */
 export function TurnFooter({ agentId, host, theme }: PluginChatFooterItemProps) {
-  const look = useLook();
+  const look = useLookUnder(theme);
   const ink = useInk(theme);
   const t = useWords();
   const turn = useTurn(host.id, agentId, look !== null);

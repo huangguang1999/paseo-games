@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { keptFont, keptMode, keptSounds, keptTime } from "../client/core/web/device";
+import { keptFont, keptMode, keptSounds, keptTime, timeAt } from "../client/core/web/device";
 import { readSeen, writeSeen } from "../client/core/web/seen";
 
 describe("what is kept on this device", () => {
@@ -29,6 +29,15 @@ describe("what is kept on this device", () => {
     stop();
     keptMode.write("full");
     expect(mode).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes by the clock only when asked to", () => {
+    const at = (hour: number) => timeAt(new Date(2026, 5, 1, hour, 59));
+    expect([at(5), at(12)]).toEqual(["day", "day"]);
+    keptTime.write("clock");
+    expect([0, 5, 6, 17, 18, 23].map(at)).toEqual(["night", "night", "day", "day", "night", "night"]);
+    keptTime.write("night");
+    expect(at(12)).toBe("night");
   });
 
   it("keeps the first choice where nothing can be kept", () => {
