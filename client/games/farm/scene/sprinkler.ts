@@ -1,10 +1,10 @@
 import type { Raster } from "../../../core/picture/raster";
 import { OUTLINE } from "../sprites";
-import { countBadge } from "./counter";
+import { countBadgeAt } from "./counter";
 
 const ARC = [1, 3, 4, 2, -2] as const;
 
-export function sprinkler(raster: Raster, count: number, x: number, y: number, badgeY: number, tick: number): void {
+export function sprinkler(raster: Raster, count: number, x: number, y: number, tick: number): void {
   for (let at = 0; at < ARC.length; at += 1) {
     const dx = at * 2 + 1;
     const dy = y - ARC[at]! + ((tick + at) % 2);
@@ -21,5 +21,5 @@ export function sprinkler(raster: Raster, count: number, x: number, y: number, b
   raster.dot(x + 3, y + 5, "#c9c6d2");
   raster.dot(x + 1, y + 1, "#7cc3ec");
   raster.dot(x + 6, y + 1, "#7cc3ec");
-  countBadge(raster, count, x + 3, badgeY);
+  countBadgeAt(raster, count, x + 9, y - 3);
 }

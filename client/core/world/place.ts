@@ -47,11 +47,25 @@ export function kindOf(provider: string): WorkerKind {
 /** What an agent is doing, from the tool it runs. */
 export type Action = "read" | "search" | "edit" | "test" | "build" | "git" | "command" | "fetch" | "agent" | "plan" | "other";
 
+/**
+ * How far an agent's work has come, as far as Paseo says; how much is left nobody knows.
+ * `new` is at work and was started a moment ago, `ready` waits to be looked at, `seen` has been.
+ */
+export type Stage = "starting" | "new" | "working" | "asking" | "failed" | "ready" | "seen";
+const AT_WORK: ReadonlySet<Stage> = new Set(["starting", "new", "working", "asking"]);
+
+/** Running a turn now, rather than resting. */
+export function works({ stage }: { stage: Stage }): boolean {
+  return AT_WORK.has(stage);
+}
+
 export interface Worker {
+  /** Also decides what is this agent's own, such as what it grows. */
   id: string;
   kind: WorkerKind;
-  /** Running a turn now, rather than resting. */
-  working: boolean;
+  stage: Stage;
+  /** Its session is open. A closed one has gone and left what it made. */
+  open: boolean;
   action: Action | null;
   /** How much of its context it has left, from 1 to 0; null when its provider does not say. */
   stamina: number | null;
@@ -83,9 +97,3 @@ export function machinesOf({ workers }: Place): number {
   return workers.reduce((sum, worker) => sum + worker.machines, 0);
 }
 
-/** Who is drawn at work, four at most, and who rests. A lone agent that asks something has stopped for the answer. */
-export function crewOf({ state, workers }: Place): { busy: readonly Worker[]; resting: readonly Worker[] } {
-  const busy = workers.filter((worker) => worker.working);
-  if (state === "needs_input" && busy.length === 1) return { busy: [], resting: workers };
-  return { busy: busy.slice(0, 4), resting: workers.filter((worker) => !worker.working) };
-}

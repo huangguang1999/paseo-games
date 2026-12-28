@@ -1,6 +1,7 @@
 import type { Raster } from "../../../core/picture/raster";
 import type { Water } from "../../../core/world/facts";
 import { OUTLINE } from "../sprites";
+import { BED } from "./field";
 
 function shimmer(raster: Raster, x: number, y: number, width: number, tick: number): void {
   raster.rect(x, y, width, 2, "#2f64a6");
@@ -30,31 +31,33 @@ function gate(raster: Raster, x: number, y: number, open: boolean): void {
   raster.dot(x + 3, y + 6, "#6b3a1f");
 }
 
+/** Along the foot of the field, to the gate at its right end. */
 export function plotWater(raster: Raster, water: Water, tick: number): void {
+  const { width, height } = raster;
   if (water === "field") return;
   if (water === "gate") {
-    raster.rect(83, 60, 13, 3, "#2f64a6");
-    raster.rect(84, 60, 9, 1, "#7cc3ec");
-    gate(raster, 90, 59, false);
+    raster.rect(width - 20, height - 4, 20, 3, "#2f64a6");
+    raster.rect(width - 18, height - 4, 11, 1, "#7cc3ec");
+    gate(raster, width - 7, height - 8, false);
     return;
   }
-  shimmer(raster, 40, 62, 56, tick);
-  raster.rect(40, 64, 56, 2, "#2f64a6");
-  gate(raster, 90, 59, true);
+  shimmer(raster, 2, height - 4, width - 2, tick);
+  raster.rect(2, height - 2, width - 2, 1, "#2f64a6");
+  gate(raster, width - 7, height - 8, true);
 }
 
 export function stripWater(raster: Raster, water: Water, tick: number): void {
   if (water === "field") {
-    shimmer(raster, 67, 33, 82, tick);
-    raster.rect(67, 35, 82, 1, "#2f64a6");
+    shimmer(raster, BED.x - 1, 33, BED.width + 2, tick);
+    raster.rect(BED.x - 1, 35, BED.width + 2, 1, "#2f64a6");
     return;
   }
   if (water === "gate") {
-    raster.rect(140, 33, 14, 3, "#2f64a6");
-    raster.rect(142, 33, 8, 1, "#7cc3ec");
-    gate(raster, 149, 29, false);
+    raster.rect(143, 33, 14, 3, "#2f64a6");
+    raster.rect(145, 33, 8, 1, "#7cc3ec");
+    gate(raster, 152, 29, false);
     return;
   }
-  shimmer(raster, 149, 34, 35, tick);
-  gate(raster, 149, 29, true);
+  shimmer(raster, 152, 34, 32, tick);
+  gate(raster, 152, 29, true);
 }

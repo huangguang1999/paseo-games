@@ -1,4 +1,5 @@
 import type { Rows } from "../../core/skin/pixel-svg";
+import { dice, seedOf } from "../../core/picture/dice";
 import type { Inks } from "../../core/picture/raster";
 
 /**
@@ -131,3 +132,12 @@ export const RARITIES: Readonly<Record<Rarity, { share: number; plants: readonly
 
 const plantsOf = (rarity: Rarity): Plant[] => RARITIES[rarity].plants.map((name) => ({ name, rarity, ...RIPE[name] }));
 export const PLANTS: ReadonlyMap<PlantName, Plant> = new Map(Object.keys(RARITIES).flatMap((rarity) => plantsOf(rarity as Rarity)).map((plant) => [plant.name, plant]));
+
+/** What an agent grows: by chance, and the same wherever and whenever it is looked at. */
+export function plantOf(agentId: string): Plant {
+  const roll = dice(seedOf(agentId));
+  let at = roll(100);
+  const rarity = (Object.keys(RARITIES) as Rarity[]).find((each) => (at -= RARITIES[each].share) < 0)!;
+  const { plants } = RARITIES[rarity];
+  return PLANTS.get(plants[Math.max(0, roll(plants.length + 1) - 1)]!)!;
+}

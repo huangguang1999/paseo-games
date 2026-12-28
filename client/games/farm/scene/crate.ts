@@ -1,11 +1,12 @@
 import type { Raster } from "../../../core/picture/raster";
 import type { Place } from "../../../core/world/place";
-import { CLOTHES, INKS, OUTLINE, RIPE } from "../sprites";
-import { ROOFS } from "./house";
+import { plantOf } from "../plants";
+import { INKS, OUTLINE } from "../sprites";
+import { SOIL } from "./field";
 
 export function shippingCrate(raster: Raster, plot: Place, step: number): void {
-  const x = 29;
-  const y = 49;
+  const x = (raster.width - 18) >> 1;
+  const y = raster.height - 17;
   if (step === 5) {
     raster.rect(x, y + 3, 18, 12, OUTLINE);
     raster.rect(x + 1, y + 4, 16, 10, "#a8652f");
@@ -21,20 +22,10 @@ export function shippingCrate(raster: Raster, plot: Place, step: number): void {
   if (step >= 1) {
     raster.dot(x + 3, y + 2, "#7cc04a");
     raster.dot(x + 5, y + 1, "#3d7d2f");
-    const ripe = RIPE[(plot.family >>> 3) % RIPE.length]!;
-    if (step >= 2) for (let at = 0; at < 5; at += 1) raster.dot(x + 3 + at * 2, y + 3, ripe.inks.V ?? INKS.G!);
+    if (step >= 2) plot.workers.slice(0, 5).forEach(({ id }, at) => { const { inks } = plantOf(id); raster.dot(x + 3 + at * 2, y + 3, inks.B ?? inks.P!); });
   }
-  if (step >= 3) {
-    const worker = plot.workers[0];
-    const clothes = CLOTHES[worker?.kind ?? "claude"];
-    raster.rect(x + 8, y + 1, 5, 1, clothes.H);
-    raster.rect(x + 9, y + 2, 4, 2, clothes.C);
-  }
-  if (step >= 4) {
-    const [light, dark] = ROOFS[plot.family % ROOFS.length]!;
-    raster.rect(x + 2, y + 1, 12, 1, light);
-    raster.rect(x + 4, y + 2, 9, 1, dark);
-  }
+  if (step >= 3) raster.rect(x + 8, y + 1, 5, 2, INKS.G!);
+  if (step >= 4) raster.rect(x + 2, y + 1, 13, 2, SOIL.dry);
   raster.rect(x, y + 4, 18, 11, OUTLINE);
   raster.rect(x + 1, y + 5, 16, 9, "#a8652f");
   for (const dy of [8, 11]) raster.rect(x + 1, y + dy, 16, 1, "#6b3a1f");

@@ -66,18 +66,34 @@ export type GameWords = {
 };
 
 /** Picture sizes, in picture pixels. The core lays out the pages, so every game draws at these. */
-export const PLOT = { width: 96, height: 66 } as const;
+
+/** A place on the map: a square for each of its agents, in rows, with room above for what stands behind them. */
+export const PLOT = { width: 68, gap: 4, cell: 16, row: 20, head: 12, foot: 6 } as const;
+/** Places with many agents are two or three times as wide, and then grow downwards. */
+export function plotSpan(agents: number, most: number): number {
+  return Math.min(most, agents > 16 ? 3 : agents > 8 ? 2 : 1);
+}
+export function plotRows(agents: number, span: number): number {
+  return Math.max(1, Math.ceil(agents / Math.floor((plotWidth(span) - 4) / PLOT.cell)));
+}
+export function plotWidth(span: number): number {
+  return span * (PLOT.width + PLOT.gap) - PLOT.gap;
+}
+export function plotHeight(rows: number): number {
+  return PLOT.head + rows * PLOT.row + PLOT.foot;
+}
+
 export const STRIP = { width: 184, height: 36 } as const;
 /** How many screen pixels one of the strip's takes. */
 export const STRIP_SCALE = 2;
 /** The strip's right end stays this low: what stands there fits below the header, so the header's buttons may lie over it. */
 export const STRIP_LOW_END = 32;
-export const PLANT = { width: 20, height: 16 } as const;
+export const PLANT = { width: 20, height: 20 } as const;
 export const GROUND_TILE = 48;
-/** The gap between two places on the map. */
-export const PLOT_GAP = 10;
-/** Crosses that gap and runs on under the second place, as far as a way that starts there. */
-export const LINK = { width: PLOT_GAP + 18, height: PLOT.height } as const;
+/** Where the reader's own things stand, above the places. */
+export const HOME = { width: 128, height: 88 } as const;
+/** Crosses the gap between two places, and a little of each. */
+export const LINK = { width: PLOT.gap + 6, height: plotHeight(1) } as const;
 export const POT = { width: 24, height: 28 } as const;
 export const NEWS = { width: 28, height: 24 } as const;
 /** Covers the new workspace page, whose form lies over the middle; the headers show its top. */
@@ -102,19 +118,26 @@ export interface Scene {
   backdrop(raster: Raster, time: Time): void;
   /** The ground under the whole map, repeated without a seam. */
   ground(raster: Raster, time: Time): void;
-  /** One workspace on the map, on a clear ground. `away` means its host cannot be reached. */
+  /** What stands above the places, on a clear ground. */
+  home(raster: Raster, time: Time): void;
+  /** The ground between the places of one project, repeated without a seam. Names are written on it. */
+  earth(raster: Raster, time: Time): void;
+  /** Ground no place has taken yet, at the end of a row, in a picture as large as the places beside it. */
+  free(raster: Raster, seed: number, time: Time): void;
+  /** One workspace on the map, on a clear ground, in a picture of `plotWidth` and at least the `plotRows` it needs. `away` means its host cannot be reached. */
   plot(raster: Raster, place: Place, tick: number, time: Time, away: boolean): void;
   /** The workspace in front, seen from the side, beside its tabs. */
   strip(raster: Raster, place: Place, tick: number, time: Time): void;
+  /** Where each agent is in that picture; with too many, whoever matters most. */
   lanes(place: Place): readonly Lane[];
-  /** The way from a place to the one on its right, which an agent of the first one started. Drawn from the first one's edge to a way of the second one's own. */
+  /** The way from a place to the one on its right, which an agent of the first one started. */
   link(raster: Raster, time: Time): void;
   /** A place just archived, being packed away; `step` runs from 0 to `PACK_STEPS - 1`, where only what it is packed in is left. */
   pack(raster: Raster, place: Place, step: number, time: Time): void;
   pot(raster: Raster, pot: Pot, tick: number, time: Time): void;
   /** What brings the results of last night's scheduled tasks; lit until the reader has looked. */
   news(raster: Raster, lit: boolean, tick: number, time: Time): void;
-  /** One finished workspace in the list of work to review. */
+  /** What one finished workspace has to show, in the list of work to review. */
   plant(raster: Raster, place: Place, time: Time): void;
   /** Whether anything in this place moves; a still picture is painted once. */
   moves(place: Place): boolean;
@@ -128,8 +151,8 @@ export interface Game {
   /** An agent at work: the frames on its mark, and one wave of the line beside it. */
   working: { frames: readonly Rows[]; wave: Rows };
   scene: Scene;
-  /** Trodden ground round the places of one project, laid thinly over the map's ground. */
-  soil: string;
+  /** The colour `scene.earth` is painted on, where a page cannot repeat a picture. */
+  earth: Readonly<Record<Time, string>>;
 }
 
 export function lookOf(game: Game, mode: Mode, time: Time): Look {

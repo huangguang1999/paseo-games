@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { BACKDROP, GROUND_TILE, LINK, NEWS, PACK_STEPS, PLANT, PLOT, POT, STRIP, lookOf, themeOf, wornFor, type AnyIconName, type Game, type Look } from "../client/core/game";
+import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLANT, plotHeight, plotWidth, POT, STRIP, lookOf, themeOf, wornFor, type AnyIconName, type Game, type Look, type Time } from "../client/core/game";
 import { createRaster } from "../client/core/picture/raster";
 import { ICON_PALETTE } from "../client/core/skin/icon-art";
-import type { Place, PlaceState } from "../client/core/world/place";
+import type { Place, PlaceState, Stage } from "../client/core/world/place";
 import { GAMES } from "../client/games";
-import { aPlace, aWorker, contrast } from "./helpers";
+import { aPlace, aWorker, contrast, plotRaster } from "./helpers";
 
 /** What every game must hold to. A new game is checked as soon as it is listed in `client/games.ts`. */
 
@@ -71,6 +71,13 @@ describe.each(games)("%s", (_id, game: Game) => {
     return raster.data;
   };
 
+  /** A place on the map, in a picture of the size it asks for. */
+  const plotted = (place: Place, tick: number, time: Time = "day", away = false) => {
+    const raster = plotRaster(place);
+    game.scene.plot(raster, place, tick, time, away);
+    return raster.data;
+  };
+
   /** Short, so a failed comparison stays readable. */
   const print = (data: Uint8ClampedArray) => createHash("sha1").update(data).digest("hex").slice(0, 12);
 
@@ -78,7 +85,7 @@ describe.each(games)("%s", (_id, game: Game) => {
     for (const time of ["day", "night"] as const) for (const state of states) for (const size of [0, 1, 2, 5]) for (const wait of [0, 2, 4] as const) {
       const at = aPlace({ state, wait, workers: crew.slice(0, size), pinned: size > 1, worktree: size === 1 });
       for (const tick of [0, 13, 21, 40]) {
-        expect(painted(PLOT, (raster) => game.scene.plot(raster, at, tick, time, false)).some((value) => value > 0)).toBe(true);
+        expect(plotted(at, tick, time).some((value) => value > 0)).toBe(true);
         expect(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, time)).some((value) => value > 0)).toBe(true);
       }
       painted(PLANT, (raster) => game.scene.plant(raster, at, time));
@@ -87,8 +94,8 @@ describe.each(games)("%s", (_id, game: Game) => {
 
   it("paints the same place the same way, and moves only what it says moves", () => {
     for (const state of states) for (const wait of [0, 1, 4] as const) {
-      const at = aPlace({ state, wait, workers: [aWorker("a"), aWorker("b", { working: false })] });
-      const plot = (tick: number) => print(painted(PLOT, (raster) => game.scene.plot(raster, at, tick, "day", false)));
+      const at = aPlace({ state, wait, workers: [aWorker("a"), aWorker("b", { stage: "seen" })] });
+      const plot = (tick: number) => print(plotted(at, tick));
       const strip = (tick: number) => print(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, "day")));
       const named = `${state}, wait ${wait}`;
       expect(plot(5), named).toBe(plot(5));
@@ -98,9 +105,9 @@ describe.each(games)("%s", (_id, game: Game) => {
   });
 
   it("shows every fact about a place, and says when it moves", () => {
-    const at = (fields: Partial<Place>) => aPlace({ state: "done", workers: [aWorker("a", { working: false })], ...fields });
+    const at = (fields: Partial<Place>) => aPlace({ state: "done", workers: [aWorker("a", { stage: "seen" })], ...fields });
     const both = (place: Place, tick: number) => [
-      print(painted(PLOT, (raster) => game.scene.plot(raster, place, tick, "day", false))),
+      print(plotted(place, tick)),
       print(painted(STRIP, (raster) => game.scene.strip(raster, place, tick, "day"))),
     ];
     const told = {
@@ -108,8 +115,10 @@ describe.each(games)("%s", (_id, game: Game) => {
       water: (["field", "gate", "river"] as const).map((water) => at({ water })),
       heartbeats: [1, 2, 12].map((heartbeats) => at({ heartbeats })),
       errands: [at({ errands: { out: 1, home: 0 } }), at({ errands: { out: 0, home: 1 } })],
-      machines: [1, 2, 12].map((machines) => at({ workers: [aWorker("a", { working: false, machines })] })),
+      machines: [1, 2, 12].map((machines) => at({ workers: [aWorker("a", { stage: "seen", machines })] })),
       asleep: [at({ state: "running", workers: [aWorker("a", { asleep: true })] }), at({ state: "running", workers: [aWorker("a")] })],
+      stage: (["starting", "new", "working", "asking", "failed", "ready"] satisfies Stage[]).map((stage) => at({ workers: [aWorker("a", { stage })] })),
+      open: [at({ workers: [aWorker("a", { stage: "seen", open: false })] })],
       stamina: [0.1, 0.4, 0.9].map((stamina) => at({ state: "running", workers: [aWorker("a", { stamina })] })),
     };
     for (const [fact, places] of Object.entries(told)) {
@@ -120,8 +129,9 @@ describe.each(games)("%s", (_id, game: Game) => {
   });
 
   it("gives what a worker left running a stretch of its own, which opens that worker", () => {
-    const lanes = game.scene.lanes(aPlace({ workers: [...crew, aWorker("z", { working: false, machines: 1 })] }));
-    expect(lanes.filter((lane) => lane.id === "z")).toHaveLength(1);
+    const lanes = game.scene.lanes(aPlace({ workers: [...crew, aWorker("z", { stage: "seen", machines: 1 })] }));
+    // Its plant, and what it left running.
+    expect(lanes.filter((lane) => lane.id === "z")).toHaveLength(2);
     const inOrder = [...lanes].sort((a, b) => a.x - b.x);
     inOrder.slice(1).forEach((lane, index) => expect(lane.x).toBeGreaterThanOrEqual(inOrder[index]!.x + inOrder[index]!.width));
     expect(inOrder.at(-1)!.x + inOrder.at(-1)!.width).toBeLessThanOrEqual(STRIP.width);
@@ -134,7 +144,7 @@ describe.each(games)("%s", (_id, game: Game) => {
 
   it("packs a place away step by step", () => {
     const at = aPlace({ state: "attention", workers: crew.slice(0, 2) });
-    const steps = Array.from({ length: PACK_STEPS }, (_, step) => print(painted(PLOT, (raster) => game.scene.pack(raster, at, step, "day"))));
+    const steps = Array.from({ length: PACK_STEPS }, (_, step) => print(painted({ width: plotWidth(1), height: plotHeight(1) }, (raster) => game.scene.pack(raster, at, step, "day"))));
     expect(new Set(steps).size).toBe(PACK_STEPS);
   });
 
@@ -154,7 +164,7 @@ describe.each(games)("%s", (_id, game: Game) => {
 
   it("shows a place whose host is away otherwise", () => {
     for (const state of states) {
-      const [here, away] = [false, true].map((gone) => print(painted(PLOT, (raster) => game.scene.plot(raster, aPlace({ state }), 0, "day", gone))));
+      const [here, away] = [false, true].map((gone) => print(plotted(aPlace({ state }), 0, "day", gone)));
       expect(away, state).not.toBe(here);
     }
   });
@@ -165,16 +175,33 @@ describe.each(games)("%s", (_id, game: Game) => {
     expect(print(night!)).not.toBe(print(day!));
   });
 
-  it("covers the ground without gaps", () => {
-    const data = painted({ width: GROUND_TILE, height: GROUND_TILE }, (raster) => game.scene.ground(raster, "day"));
-    for (let at = 3; at < data.length; at += 4) expect(data[at]).toBe(255);
+  it("covers the ground and the earth without gaps", () => {
+    for (const ground of ["ground", "earth"] as const) for (const time of ["day", "night"] as const) {
+      const data = painted({ width: GROUND_TILE, height: GROUND_TILE }, (raster) => game.scene[ground](raster, time));
+      for (let at = 3; at < data.length; at += 4) expect(data[at]).toBe(255);
+    }
+  });
+
+  it("keeps names readable on the earth", () => {
+    // Lite leaves the page plain.
+    for (const look of game.looks) if (look.mode !== "lite") for (const color of [look.palette.text, look.palette.muted]) expect(contrast(color, game.earth[look.time]), `${look.mode} ${look.time}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("draws a home, and free ground of any size", () => {
+    expect(painted(HOME, (raster) => game.scene.home(raster, "day")).some((value) => value > 0)).toBe(true);
+    const free = (span: number, seed: number) => print(painted({ width: plotWidth(span), height: plotHeight(1) }, (raster) => game.scene.free(raster, seed, "day")));
+    expect(free(2, 1)).toBe(free(2, 1));
+    expect(free(2, 1)).not.toBe(free(2, 2));
   });
 
   it("gives each worker their own stretch of the strip", () => {
     const lanes = game.scene.lanes(aPlace({ workers: crew }));
-    expect(lanes.map((lane) => lane.id)).toEqual(["a", "b", "c", "d"]);
+    expect(lanes.map((lane) => lane.id)).toEqual(["a", "b", "c", "d", "e"]);
     lanes.slice(1).forEach((lane, index) => expect(lane.x).toBeGreaterThanOrEqual(lanes[index]!.x + lanes[index]!.width));
     expect(lanes.at(-1)!.x + lanes.at(-1)!.width).toBeLessThanOrEqual(STRIP.width);
     expect(game.scene.lanes(aPlace())).toEqual([]);
+    // Whoever asks or works is there, however many have long been done.
+    const many = [...Array.from({ length: 30 }, (_, at) => aWorker(`old${at}`, { stage: "seen", open: false })), aWorker("asks", { stage: "asking" }), aWorker("works")];
+    expect(game.scene.lanes(aPlace({ workers: many })).map((lane) => lane.id)).toEqual(expect.arrayContaining(["asks", "works"]));
   });
 });

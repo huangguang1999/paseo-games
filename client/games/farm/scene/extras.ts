@@ -1,8 +1,10 @@
 import { dice } from "../../../core/picture/dice";
 import type { Raster } from "../../../core/picture/raster";
 
-/** Clouds by where they hang, each a row of puffs on one flat base: left end, base, and the puffs' heights. */
-const CLOUDS = [[1, 41, [4, 7, 9, 6]], [42, 33, [5, 8, 6, 9, 4]], [22, 60, [4, 8, 10, 7, 4]]] as const;
+/** Clouds, each a row of puffs on one flat base. */
+const CLOUDS = [[3, 5, 7, 4], [4, 6, 5, 3], [3, 6, 8, 5, 3]] as const;
+/** The room one cloud takes. */
+const SKY = { width: 34, height: 20 } as const;
 
 /** Mist over a farm whose host is away: its colours fade and clouds hang before it, all inside the picture. */
 export function mist(raster: Raster, seed: number): void {
@@ -14,7 +16,10 @@ export function mist(raster: Raster, seed: number): void {
     data[at + 2] = data[at + 2]! * 0.55 + 107;
   }
   const roll = dice(seed);
-  for (const [left, bottom, puffs] of CLOUDS) {
+  const [columns, rows] = [Math.max(1, Math.floor(width / SKY.width)), Math.max(1, Math.round(height / SKY.height))];
+  for (let cloud = 0; cloud < columns * rows; cloud += 1) {
+    const row = Math.floor(cloud / columns);
+    const [left, bottom, puffs] = [(cloud % columns) * SKY.width + 1, 12 + row * SKY.height + ((cloud + row) % 2) * 6, CLOUDS[roll(CLOUDS.length)]!];
     const covered = new Set<number>();
     const [shiftX, shiftY] = [roll(5), roll(4)];
     let x = left + shiftX;

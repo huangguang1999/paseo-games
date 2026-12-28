@@ -2,7 +2,7 @@ import type { GroupKey } from "@getpaseo/plugin/client";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { seedOf } from "../picture/dice";
 import { NO_FACTS, type WorkspaceFacts } from "./facts";
-import { kindOf, placeState, stateRank, waitStep, type Errands, type Place, type Worker } from "./place";
+import { kindOf, placeState, stateRank, waitStep, works, type Errands, type Place, type PlaceState, type Stage, type Worker } from "./place";
 
 /** From the workspaces and agents Paseo already holds to the places a game draws. */
 
@@ -61,10 +61,18 @@ export interface Hand extends Worker {
   title: string;
   /** The agent that started it. */
   parentId: string | null;
+  bornAt: number;
 }
 
-export function atHome(agent: Agent): boolean {
-  return !agent.background && agent.status !== "closed";
+export function inSight(agent: Agent): boolean {
+  return !agent.background;
+}
+
+function stageOf({ status, requiresAttention, attentionReason }: Agent): Stage {
+  if (status === "initializing") return "starting";
+  if (status === "running") return "working";
+  if (status === "error" || (requiresAttention && attentionReason === "error")) return "failed";
+  return requiresAttention ? "ready" : "seen";
 }
 
 export function oldestAgentFirst(a: Agent, b: Agent): number {
@@ -79,18 +87,29 @@ export function handKey(agent: Agent): string {
     workspaceId: agent.workspaceId,
     title: agent.title ?? "",
     kind: kindOf(agent.provider),
-    working: agent.status === "running" || agent.status === "initializing",
+    stage: stageOf(agent),
+    open: agent.status !== "closed",
     action: null,
     stamina: null,
     asleep: false,
     machines: agent.backgroundWork.count,
     parentId: agent.parentAgentId,
+    bornAt: timeOf(agent.createdAt),
   };
   return JSON.stringify(hand);
 }
 
-export function readHand(key: string): Hand {
-  return JSON.parse(key) as Hand;
+/** The hands behind these keys. What an agent did for another beside it is that one's to look at, and Paseo does not ask the reader to. */
+export function readHands(keys: readonly string[]): readonly Hand[] {
+  const hands = keys.map((key) => JSON.parse(key) as Hand);
+  const homes = homesOf(hands);
+  return hands.map((hand) => (hand.stage === "ready" && hand.parentId !== null
+    && homes.get(placeKey(hand.hostId, hand.parentId)) === placeKey(hand.hostId, hand.workspaceId) ? { ...hand, stage: "seen" } : hand));
+}
+
+/** Where each agent works. */
+function homesOf(hands: readonly Hand[]): ReadonlyMap<string, string> {
+  return new Map(hands.map((hand) => [placeKey(hand.hostId, hand.id), placeKey(hand.hostId, hand.workspaceId)]));
 }
 
 export function byPlace(hands: readonly Hand[]): ReadonlyMap<string, readonly Hand[]> {
@@ -108,30 +127,43 @@ const NO_ERRANDS: Errands = { out: 0, home: 0 };
 
 /** Whose agents have sent others out: counted at the sender's workspace, on the same host. */
 export function errandsByPlace(hands: readonly Hand[]): ReadonlyMap<string, Errands> {
-  const homes = new Map(hands.map((hand) => [placeKey(hand.hostId, hand.id), placeKey(hand.hostId, hand.workspaceId)]));
+  const homes = homesOf(hands);
   const errands = new Map<string, Errands>();
   for (const hand of hands) {
-    const home = hand.parentId === null ? undefined : homes.get(placeKey(hand.hostId, hand.parentId));
+    const home = hand.parentId === null || !hand.open ? undefined : homes.get(placeKey(hand.hostId, hand.parentId));
     if (home === undefined) continue;
     const { out, home: back } = errands.get(home) ?? NO_ERRANDS;
-    errands.set(home, hand.working ? { out: out + 1, home: back } : { out, home: back + 1 });
+    errands.set(home, works(hand) ? { out: out + 1, home: back } : { out, home: back + 1 });
   }
   return errands;
 }
 
 export interface PlaceDetails { facts?: WorkspaceFacts; errands?: Errands }
 
-export function placeOf(workspace: Workspace, workers: readonly Worker[], now: number, { facts = NO_FACTS, errands = NO_ERRANDS }: PlaceDetails = {}): Place {
+/** An agent counts as new this long. */
+const YOUNG = 10 * 60_000;
+
+/** Paseo tells that a workspace asks, not who in it does: that is sure only of a lone agent at work. */
+function crewOf(state: PlaceState, crew: ReadonlyArray<Worker & { bornAt?: number }>, now: number): readonly Worker[] {
+  const lone = state === "needs_input" && crew.filter(works).length === 1;
+  return crew.map((worker) => {
+    if (lone && works(worker)) return { ...worker, stage: "asking" };
+    return worker.stage === "working" && now - (worker.bornAt ?? 0) < YOUNG ? { ...worker, stage: "new" } : worker;
+  });
+}
+
+export function placeOf(workspace: Workspace, crew: ReadonlyArray<Worker & { bornAt?: number }>, now: number, { facts = NO_FACTS, errands = NO_ERRANDS }: PlaceDetails = {}): Place {
+  const state = placeState(workspace.indicator);
   return {
     ...facts,
     errands,
     seed: seedOf(workspace.id),
     family: seedOf(workspace.projectId ?? workspace.id),
-    state: placeState(workspace.indicator),
+    state,
     wait: waitStep(workspace.statusEnteredAt, now),
     worktree: workspace.kind === "worktree",
     pinned: workspace.pinnedAt !== null,
-    workers,
+    workers: crewOf(state, crew, now),
   };
 }
 

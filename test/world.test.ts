@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import { lasted, lossText, messages, type T } from "../client/core/strings";
 import { actionOf, doingAfter, followDoing, followQueued, IDLE, type Doing, type ToolCall } from "../client/core/world/activity";
 import { archiveWorkspace } from "../client/core/world/archive";
-import { alongRoads, giveUp, holdLeaving, settle, type Estate } from "../client/core/world/estates";
+import { alongRoads, giveUp, holdLeaving, landsOf, linesOf, settle, type Estate } from "../client/core/world/estates";
 import { followFacts, staminaOf, workspaceFacts, type HostFacts } from "../client/core/world/facts";
 import { readLastReply, replyLine } from "../client/core/world/last-reply";
-import { crewOf, kindOf, placeState, waitStep, type Place } from "../client/core/world/place";
-import { asksReader, atHome, byPlace, comparePlaces, errandsByPlace, handKey, longestWaitFirst, onMap, placeKey, placeOf, projectGroup, readHand, readyToReview, workspaceOfPath } from "../client/core/world/workspaces";
+import { kindOf, placeState, waitStep, type Place } from "../client/core/world/place";
+import { asksReader, byPlace, comparePlaces, errandsByPlace, handKey, inSight, longestWaitFirst, onMap, placeKey, placeOf, projectGroup, readHands, readyToReview, workspaceOfPath } from "../client/core/world/workspaces";
 import { aPlace, aWorker, speak } from "./helpers";
 
 const NOW = Date.parse("2026-12-28T12:00:00Z");
@@ -121,18 +121,53 @@ describe("where places stand", () => {
   });
 });
 
-describe("agents as hands", () => {
-  it("carries a hand through its group key", () => {
-    expect(readHand(handKey(agent()))).toEqual({ id: "a1", hostId: "h1", workspaceId: "w1", title: "Sow", kind: "claude", working: true, action: null, stamina: null, asleep: false, machines: 0, parentId: null });
-    expect(readHand(handKey(agent({ title: null, status: "idle", provider: "kimi" })))).toMatchObject({ title: "", working: false, kind: "kimi" });
+describe("the land", () => {
+  const ref = (key: string) => ({ key, id: key, hostId: "h1" }) as unknown as WorkspaceRef;
+  const estate = (key: string, keys: string): Estate => ({ key, title: key, hostId: "h1", spots: alongRoads([...keys].map(ref), new Map()) });
+
+  it("gives a project land of its own, and lets those with one place share, where the first of them stood", () => {
+    const lands = landsOf([estate("p", "ab"), estate("q", "c"), estate("r", "de"), estate("s", "f")]).map(({ title, spots }) => `${title}:${spots.map(({ place }) => place.key).join("")}`);
+    expect(lands).toEqual(["p:ab", ":cf", "r:de"]);
+    expect(landsOf([])).toEqual([]);
   });
 
-  it("sends closed and hidden agents home", () => {
-    expect([agent(), agent({ status: "closed" }), agent({ background: true })].map(atHome)).toEqual([true, false, false]);
+  it("fills rows from the left, wider and higher for more agents, and says what stays free", () => {
+    const agents: Record<string, number> = { a: 1, b: 9, c: 26, d: 5, e: 0 };
+    const lines = (per: number) => linesOf(estate("p", "abcde").spots, (place) => agents[place.key]!, per).map(({ lots, rows, free }) => `${lots.map(({ spot, span }) => `${spot.place.key}${span}`).join(" ")} / ${rows} / ${free}`);
+    expect(lines(4)).toEqual(["a1 b2 / 2 / 1", "c3 d1 / 2 / 0", "e1 / 1 / 3"]);
+    expect(lines(2)).toEqual(["a1 / 1 / 1", "b2 / 2 / 0", "c2 / 4 / 0", "d1 e1 / 2 / 0"]);
+  });
+});
+
+describe("agents as hands", () => {
+  const hand = (fields: Parameters<typeof agent>[0] = {}) => readHands([handKey(agent(fields))])[0]!;
+
+  it("carries a hand through its group key", () => {
+    expect(hand()).toEqual({ id: "a1", hostId: "h1", workspaceId: "w1", title: "Sow", kind: "claude", stage: "working", open: true, action: null, stamina: null, asleep: false, machines: 0, parentId: null, bornAt: Date.parse(agent().createdAt) });
+    expect(hand({ title: null, status: "idle", provider: "kimi" })).toMatchObject({ title: "", stage: "seen", kind: "kimi" });
+  });
+
+  it("leaves out hidden agents only", () => {
+    expect([agent(), agent({ status: "closed" }), agent({ background: true })].map(inSight)).toEqual([true, true, false]);
+  });
+
+  it("tells how far an agent's work has come, whether its session is still open or not", () => {
+    const stage = (fields: Parameters<typeof agent>[0]) => { const { stage, open } = hand(fields); return open ? stage : `${stage}, closed`; };
+    expect([stage({ status: "initializing" }), stage({ status: "running" }), stage({ status: "error" }), stage({ status: "idle" }), stage({ status: "closed" })])
+      .toEqual(["starting", "working", "failed", "seen", "seen, closed"]);
+    expect(stage({ status: "closed", requiresAttention: true, attentionReason: "finished" })).toBe("ready, closed");
+    expect(stage({ status: "closed", requiresAttention: true, attentionReason: "error" })).toBe("failed, closed");
+    expect(stage({ status: "running", requiresAttention: true, attentionReason: "finished" })).toBe("working");
+  });
+
+  it("asks nobody to look at what an agent did for another in the same workspace", () => {
+    const done = { requiresAttention: true, attentionReason: "finished", status: "closed" } as const;
+    const stages = readHands([agent(), agent({ ...done, id: "beside", parentAgentId: "a1" }), agent({ ...done, id: "elsewhere", parentAgentId: "a1", workspaceId: "w2" }), agent({ ...done, id: "alone" })].map(handKey)).map(({ stage }) => stage);
+    expect(stages).toEqual(["working", "seen", "ready", "ready"]);
   });
 
   it("sorts hands by workspace and host", () => {
-    const hands = [agent(), agent({ id: "a2" }), agent({ id: "a3", hostId: "h2" })].map((each) => readHand(handKey(each)));
+    const hands = [agent(), agent({ id: "a2" }), agent({ id: "a3", hostId: "h2" })].flatMap((each) => readHands([handKey(each)]));
     const places = byPlace(hands);
     expect(places.get(placeKey("h1", "w1"))?.map((hand) => hand.id)).toEqual(["a1", "a2"]);
     expect(places.get(placeKey("h2", "w1"))?.map((hand) => hand.id)).toEqual(["a3"]);
@@ -142,11 +177,11 @@ describe("agents as hands", () => {
     expect(["claude", "agy", "Kimi", "deepseek", "codex"].map(kindOf)).toEqual(["claude", "gemini", "kimi", "deepseek", "other"]);
   });
 
-  it("draws four at work, and lets a lone asking agent rest", () => {
-    const five = ["a", "b", "c", "d", "e"].map((id) => aWorker(id));
-    expect(crewOf(aPlace({ workers: [...five, aWorker("f", { working: false })] }))).toEqual({ busy: five.slice(0, 4), resting: [aWorker("f", { working: false })] });
-    expect(crewOf(aPlace({ state: "needs_input", workers: [aWorker("a")] }))).toEqual({ busy: [], resting: [aWorker("a")] });
-    expect(crewOf(aPlace({ state: "needs_input", workers: [aWorker("a"), aWorker("b")] })).busy).toHaveLength(2);
+  it("knows who asks only where one agent is at work, and who is new for ten minutes", () => {
+    const stages = (indicator: string, crew: Parameters<typeof placeOf>[1]) => placeOf(workspace({ indicator }), crew, NOW).workers.map(({ stage }) => stage);
+    expect(stages("needs_input", [aWorker("a"), aWorker("b", { stage: "ready" })])).toEqual(["asking", "ready"]);
+    expect(stages("needs_input", [aWorker("a"), aWorker("b")])).toEqual(["working", "working"]);
+    expect(stages("running", [{ ...aWorker("a"), bornAt: NOW - 9 * 60_000 }, { ...aWorker("b"), bornAt: NOW - 11 * 60_000 }])).toEqual(["new", "working"]);
   });
 
   it("tells what an agent is doing from its tool call", () => {
@@ -194,7 +229,7 @@ describe("what a snapshot leaves out", () => {
   });
 
   it("counts whom an agent sent out at the sender's own workspace", () => {
-    const hands = [agent(), agent({ id: "a2", workspaceId: "w2", parentAgentId: "a1" }), agent({ id: "a3", status: "idle", parentAgentId: "a1" }), agent({ id: "a4", parentAgentId: "gone" })].map((each) => readHand(handKey(each)));
+    const hands = [agent(), agent({ id: "a2", workspaceId: "w2", parentAgentId: "a1" }), agent({ id: "a3", status: "idle", parentAgentId: "a1" }), agent({ id: "a4", parentAgentId: "gone" }), agent({ id: "a5", status: "closed", parentAgentId: "a1" })].flatMap((each) => readHands([handKey(each)]));
     expect([...errandsByPlace(hands)]).toEqual([[placeKey("h1", "w1"), { out: 1, home: 1 }]]);
   });
 

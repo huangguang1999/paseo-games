@@ -1,10 +1,9 @@
 import { crc32, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { PLOT } from "../client/core/game";
 import { pngUri } from "../client/core/picture/png";
 import { createRaster, type Raster } from "../client/core/picture/raster";
 import { GAMES } from "../client/games";
-import { aPlace, aWorker } from "./helpers";
+import { aPlace, aWorker, plotRaster } from "./helpers";
 
 /** Reads a PNG as strictly as a phone may: every check has to be right. */
 function readPng(uri: string) {
@@ -60,8 +59,9 @@ describe("pictures for phones", () => {
   });
 
   it.each(GAMES.map((game) => [game.id, game] as const))("draws a place of %s, small enough to hold many", (_id, { scene }) => {
-    const raster = createRaster(PLOT.width, PLOT.height);
-    scene.plot(raster, aPlace({ workers: [aWorker("a"), aWorker("b")] }), 7, "night", false);
+    const place = aPlace({ workers: [aWorker("a"), aWorker("b")] });
+    const raster = plotRaster(place);
+    scene.plot(raster, place, 7, "night", false);
     const png = readPng(pngUri(raster, 5));
     expect(Buffer.compare(png.pixels, enlarged(raster, 5))).toBe(0);
     expect(png.size).toBeLessThan(48 * 1024);

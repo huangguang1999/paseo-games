@@ -8,6 +8,7 @@ import { useText } from "../strings";
 import { currentPath, showStrip, subscribePath } from "../web/strip";
 import { useDoings } from "../world/activity";
 import { useFacts } from "../world/facts";
+import { works } from "../world/place";
 import { borrowApi, useHands, useMinute } from "../world/use-world";
 import { asksReader, errandsByPlace, longestWaitFirst, placeKey, placeOf, workspaceOfPath, type Hand } from "../world/workspaces";
 
@@ -60,7 +61,7 @@ const urlOf = (kind: "agent" | "workspace", hostId: string, id: string) => `pase
 const atPlace = (hands: readonly Hand[], place: WorkspaceRef | undefined) => hands.filter((hand) => hand.hostId === place?.hostId && hand.workspaceId === place.id);
 const CALLS = ["tool", "question", "plan", "mode"] as const;
 const callOf = (kind: string | undefined) => CALLS.find((each) => each === kind) ?? "other";
-const idsOf = (hands: readonly Hand[]) => hands.filter((hand) => hand.working).map((hand) => hand.id);
+const idsOf = (hands: readonly Hand[]) => hands.filter(works).map((hand) => hand.id);
 
 function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   const workspace = useWorkspace(here);
@@ -70,18 +71,21 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   const hands = useHands();
   const pictured = look.mode !== "lite";
   const mine = useMemo(() => atPlace(hands, here), [hands, here]);
-  const doings = useDoings(here.hostId, pictured ? idsOf(mine).slice(0, 4).join(" ") : "");
+  const doings = useDoings(here.hostId, pictured ? idsOf(mine).slice(0, 8).join(" ") : "");
   const { workspaces, stamina } = useFacts(pictured ? [here.hostId] : [])(here.hostId);
-  const place = useMemo(() => {
-    const crew = mine.map((hand) => ({ ...hand, ...doings.get(hand.id), stamina: stamina.get(hand.id) ?? null }));
-    return workspace && placeOf(workspace, crew, now, { facts: workspaces.get(here.id), errands: errandsByPlace(hands).get(placeKey(here.hostId, here.id)) });
-  }, [workspace, mine, doings, now, stamina, workspaces, hands, here]);
-
   // This workspace's own request comes first, else the one that has waited longest elsewhere.
   const askers = useWorkspaces(ASKERS);
   const asksHere = askers.some((asker) => asker.key === here.key);
   const asker = asksHere ? here : askers[0];
   const request = useRequest(asker, idsOf(atPlace(hands, asker)).join(" "));
+  const askingId = asksHere ? request?.agentId : undefined;
+  const place = useMemo(() => {
+    const crew = mine.map((hand): Hand => {
+      const doing = doings.get(hand.id);
+      return { ...hand, action: doing?.action ?? null, asleep: doing?.asleep ?? false, stamina: stamina.get(hand.id) ?? null, stage: hand.id === askingId ? "asking" : hand.stage };
+    });
+    return workspace && placeOf(workspace, crew, now, { facts: workspaces.get(here.id), errands: errandsByPlace(hands).get(placeKey(here.hostId, here.id)) });
+  }, [workspace, mine, doings, now, stamina, workspaces, hands, here, askingId]);
   const others = askers.length - Number(asksHere);
   const text = asksHere
     ? [t(`calls.${callOf(request?.kind)}`), others > 0 && t("moreCalls", { count: others })].filter(Boolean).join(" · ")

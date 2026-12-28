@@ -1,7 +1,7 @@
 import type { Raster } from "../../../core/picture/raster";
 import type { Setup } from "../../../core/world/facts";
 import { INKS, OUTLINE, TOOLS } from "../sprites";
-import { fence } from "./house";
+import { fence } from "./fence";
 
 const BROKEN_A = [
   "w...........",

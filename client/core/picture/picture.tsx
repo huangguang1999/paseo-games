@@ -11,10 +11,10 @@ type PictureProps = Size & { moves: boolean; first?: boolean; paint: Paint };
 
 const LARGEST = 2;
 /** The largest scale at which a row of `width` dots leaves `margin` free on a phone held upright, every dot a whole number of its pixels. */
-export function scaleFor(width: number, margin: number): number {
-  if (Platform.OS === "web") return LARGEST;
+export function scaleFor(width: number, margin: number, largest = LARGEST): number {
+  if (Platform.OS === "web") return largest;
   const [screen, ratio] = [Dimensions.get("window"), PixelRatio.get()];
-  return Math.floor(Math.min(LARGEST, (Math.min(screen.width, screen.height) - margin) / width) * ratio) / ratio;
+  return Math.floor(Math.min(largest, (Math.min(screen.width, screen.height) - margin) / width) * ratio) / ratio;
 }
 
 /** Decoration only: the words beside it say the same. */

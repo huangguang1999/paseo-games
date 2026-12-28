@@ -2,6 +2,7 @@ import type { Game } from "../../core/game";
 import { FARM_ICONS } from "./icons";
 import { FARM_LOOKS } from "./looks";
 import { farmScene } from "./scene";
+import { EARTH } from "./scene/ground";
 import { farmWords } from "./words";
 import { POUR_FRAMES, WATER } from "./working-art";
 
@@ -13,5 +14,5 @@ export const farm: Game = {
   icons: FARM_ICONS,
   working: { frames: POUR_FRAMES, wave: WATER },
   scene: farmScene,
-  soil: "rgba(201,167,107,0.28)",
+  earth: EARTH,
 };

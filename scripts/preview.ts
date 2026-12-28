@@ -3,15 +3,15 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { BACKDROP, GROUND_TILE, LINK, NEWS, PACK_STEPS, PLOT, POT, STRIP, type Pot, type Time } from "../client/core/game";
+import { BACKDROP, GROUND_TILE, LINK, NEWS, PACK_STEPS, POT, STRIP, type Pot, type Time } from "../client/core/game";
 import { createRaster, type Raster } from "../client/core/picture/raster";
 import type { Place } from "../client/core/world/place";
 import { farmScene } from "../client/games/farm/scene";
-import { aPlace, aWorker } from "../test/helpers";
+import { aPlace, aWorker, plotRaster } from "../test/helpers";
 
 const OUT = "preview";
 const SCALE = 6;
-const TILE = { width: STRIP.width, height: 112 } as const;
+const TILE = { width: 212, height: 128 } as const;
 
 type Kind = "both" | "link" | "pack" | "pot" | "news";
 interface Example {
@@ -25,11 +25,27 @@ interface Example {
 interface Feature { name: string; kind: Kind; examples: readonly Example[] }
 
 const place = (fields: Parameters<typeof aPlace>[0] = {}) => aPlace({ state: "running", ...fields });
-const machine = (count: number) => [aWorker("machine", { working: false, machines: count })];
+const machine = (count: number) => [aWorker("machine", { stage: "seen", machines: count })];
 const both = (name: string, fields: Parameters<typeof aPlace>[0], tick = 0): Example => ({ name, place: place(fields), tick });
 
+const STATE_OF = { starting: "running", new: "running", working: "running", asking: "needs_input", failed: "failed", ready: "attention", seen: "done" } as const;
+const crowd = (count: number) => Array.from({ length: count }, (_, at) => aWorker(`agent-${at}`, {
+  stage: (["working", "ready", "seen", "seen", "new", "seen", "ready"] as const)[at % 7]!, open: at % 7 !== 3 && at % 7 !== 5, stamina: at % 7 === 0 ? 0.6 : null, kind: (["claude", "gemini", "kimi", "deepseek"] as const)[at % 4]!,
+}));
+
 const FEATURES: readonly Feature[] = [
-  { name: "original", kind: "both", examples: [both("ORIGINAL", {})] },
+  { name: "stages", kind: "both", examples: [
+    ...(["starting", "new", "working", "asking", "failed", "ready", "seen"] as const).map((stage) =>
+      both(stage.toUpperCase(), { state: STATE_OF[stage], workers: [aWorker("tomato-3", { stage })] })),
+    both("SEEN CLOSED", { state: "done", workers: [aWorker("tomato-3", { stage: "seen", open: false })] }),
+    both("WAITING", { state: "waiting", workers: [aWorker("tomato-3", { stage: "seen" })] }),
+    both("NOBODY", { state: "done" }), both("TERMINAL", { state: "running" }), both("NOBODY FAILED", { state: "failed" }), both("NOBODY ASKS", { state: "needs_input" }),
+  ] },
+  { name: "crowd", kind: "both", examples: [
+    ...[1, 2, 3, 4, 5, 8, 9, 16, 17, 26].map((count) => both(`${count} AGENTS`, { state: "running", workers: crowd(count) })),
+    ...([1, 2, 3, 4] as const).map((wait) => both(`WEEDS ${wait}`, { state: "attention", wait, workers: [aWorker(`w${wait}`, { stage: "ready" })] })),
+    both("AWAY SEEDS", { state: "attention", worktree: true, pinned: true, workers: crowd(3) }),
+  ] },
   { name: "setup", kind: "both", examples: [
     both("RUN TICK 0", { setup: "running", state: "done" }, 0),
     both("RUN TICK 1", { setup: "running", state: "done" }, 1),
@@ -75,7 +91,7 @@ const FEATURES: readonly Feature[] = [
   ] },
   { name: "link", kind: "link", examples: [{ name: "LINK" }] },
   { name: "pack", kind: "pack", examples: Array.from({ length: PACK_STEPS }, (_, step) => ({
-    name: `STEP ${step}`, step, place: place({ state: "attention", workers: [aWorker("a"), aWorker("b", { working: false })] }),
+    name: `STEP ${step}`, step, place: place({ state: "attention", workers: [aWorker("a"), aWorker("b", { stage: "seen" })] }),
   })) },
   { name: "pot", kind: "pot", examples: [
     { name: "GROWN 0", pot: { seed: 7, grown: 0, paused: false } },
@@ -186,16 +202,16 @@ function paintExample(feature: Feature, example: Example, time: Time): Raster {
   const flat = () => rgb(time === "day" ? "#fbf3dc" : "#241c40");
   const tick = example.tick ?? 0;
   if (feature.kind === "both") {
-    const plot = createRaster(PLOT.width, PLOT.height);
+    const plot = plotRaster(example.place!);
     farmScene.plot(plot, example.place!, tick, time, false);
     blit(tile, plot, 0, 8, groundAt);
     const strip = createRaster(STRIP.width, STRIP.height);
     farmScene.strip(strip, example.place!, tick, time);
-    blit(tile, strip, 0, 76, flat);
+    blit(tile, strip, 0, 91, flat);
     return tile;
   }
-  const size = feature.kind === "link" ? LINK : feature.kind === "pack" ? PLOT : feature.kind === "pot" ? POT : NEWS;
-  const picture = createRaster(size.width, size.height);
+  const size = feature.kind === "link" ? LINK : feature.kind === "pot" ? POT : NEWS;
+  const picture = feature.kind === "pack" ? plotRaster(example.place!) : createRaster(size.width, size.height);
   if (feature.kind === "link") farmScene.link(picture, time);
   else if (feature.kind === "pack") farmScene.pack(picture, example.place!, example.step!, time);
   else if (feature.kind === "pot") farmScene.pot(picture, example.pot!, tick, time);

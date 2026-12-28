@@ -5,7 +5,7 @@ import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plu
 import { useAgent, useAgents, useHosts, useRpc, useWorkspace, useWorkspaces, type AgentRef, type PluginScreenProps, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { Icon, Markdown, Modal, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { canReadRpc, READ_LIMIT, readRpc } from "../../../shared/read";
-import { PACK_STEPS, PLANT, PLOT, type Scene, type Time } from "../game";
+import { PACK_STEPS, PLANT, plotHeight, plotRows, plotSpan, plotWidth, type Scene, type Time } from "../game";
 import { useGame } from "../look-store";
 import { Picture, PlayedOnce } from "../picture/picture";
 import type { Raster } from "../picture/raster";
@@ -13,9 +13,10 @@ import { lasted, lossText, useText, type T } from "../strings";
 import { Plate, PlateButton, useInk, Words, type Ink } from "../ui";
 import { archiveWorkspace } from "../world/archive";
 import { useLastReply } from "../world/last-reply";
+import { notePacked } from "../world/estates";
 import { waitStep, type Place, type WaitStep } from "../world/place";
-import { borrowApi, useAwayHosts, useMinute, useTime } from "../world/use-world";
-import { longestWaitFirst, placeKey, placeOf, projectName, readyToReview, workspaceName } from "../world/workspaces";
+import { borrowApi, useAwayHosts, useHands, useMinute, useTime } from "../world/use-world";
+import { byPlace, longestWaitFirst, placeKey, placeOf, projectName, readyToReview, workspaceName, type Hand } from "../world/workspaces";
 
 type Agent = PluginAgentSnapshot;
 const homeOf = (agent: Agent) => placeKey(agent.hostId, agent.workspaceId);
@@ -26,7 +27,7 @@ const SPOKESMEN = { where: (agent: Agent) => !agent.background, orderBy: spokesm
 const UNREAD = { where: unread, groupBy: homeOf };
 
 /** An archive Paseo stopped, and what it would have lost. */
-interface Stopped { workspace: WorkspaceRef; losses: readonly PaseoArchiveWarning[] }
+interface Stopped { workspace: WorkspaceRef; place: Place; losses: readonly PaseoArchiveWarning[] }
 type Shipped = (key: string, place: Place) => void;
 
 /** Everything finished and not looked at yet, the longest wait first. */
@@ -44,10 +45,15 @@ export function DeskScreen({ theme, layout, host, navigation }: PluginScreenProp
   const spokesmen = useFirst(useAgents(SPOKESMEN));
   const unreadGroups = useAgents(UNREAD);
   const unreadAt = useMemo(() => new Map(unreadGroups.map((group) => [group.key, group.items])), [unreadGroups]);
+  const hands = useHands();
+  const crews = useMemo(() => byPlace(hands), [hands]);
   const canRead = useCanRead();
   const [stopped, setStopped] = useState<Stopped | null>(null);
   const [shipment, setShipment] = useState<{ key: string; place: Place } | null>(null);
-  const ship = useCallback<Shipped>((key, place) => setShipment({ key, place }), []);
+  const ship = useCallback<Shipped>((key, place) => {
+    notePacked(key);
+    setShipment({ key, place });
+  }, []);
   const shipped = useCallback(() => setShipment(null), []);
   const openWorkspace = navigation?.openWorkspace;
   const open = useCallback((ref: WorkspaceRef) => openWorkspace?.({ workspaceId: ref.id, serverId: ref.hostId }), [openWorkspace]);
@@ -62,7 +68,7 @@ export function DeskScreen({ theme, layout, host, navigation }: PluginScreenProp
             {group.items.map((ref) => {
               const key = placeKey(ref.hostId, ref.id);
               return (
-                <Row key={ref.key} place={ref} compact={layout.compact} now={now} time={time} ink={ink} t={t} scene={scene}
+                <Row key={ref.key} place={ref} hands={crews.get(key) ?? NOBODY} compact={layout.compact} now={now} time={time} ink={ink} t={t} scene={scene}
                   hostName={hosts.length > 1 ? hosts.find((each) => each.serverId === ref.hostId)?.label ?? "" : ""}
                   spokesman={spokesmen.get(key) ?? null}
                   // Marking goes through this plugin's server, which reaches its own daemon only.
@@ -74,7 +80,7 @@ export function DeskScreen({ theme, layout, host, navigation }: PluginScreenProp
         ))}
       </ScrollView>
       {shipment && <Shipment key={shipment.key} place={shipment.place} scene={scene} time={time} onDone={shipped} />}
-      {stopped && <LossDialog key={stopped.workspace.key} {...stopped} ink={ink} t={t} now={now} onShipped={ship} onClose={() => setStopped(null)} />}
+      {stopped && <LossDialog key={stopped.workspace.key} {...stopped} ink={ink} t={t} onShipped={ship} onClose={() => setStopped(null)} />}
     </View>
   );
 }
@@ -95,8 +101,9 @@ function useCanRead(): boolean {
   return can;
 }
 
-const Row = memo(function Row({ place: ref, compact, now, time, ink, t, scene, hostName, spokesman, unread: waiting, onOpen, away, onStopped, onShipped }: {
-  place: WorkspaceRef; compact: boolean; now: number; time: Time; ink: Ink; t: T; scene: Scene; hostName: string;
+const NOBODY: readonly Hand[] = [];
+const Row = memo(function Row({ place: ref, hands, compact, now, time, ink, t, scene, hostName, spokesman, unread: waiting, onOpen, away, onStopped, onShipped }: {
+  place: WorkspaceRef; hands: readonly Hand[]; compact: boolean; now: number; time: Time; ink: Ink; t: T; scene: Scene; hostName: string;
   spokesman: AgentRef | null; unread: readonly AgentRef[] | null; onOpen: ((ref: WorkspaceRef) => void) | null; away: boolean; onStopped(stopped: Stopped): void; onShipped: Shipped;
 }) {
   const workspace = useWorkspace(ref);
@@ -105,7 +112,7 @@ const Row = memo(function Row({ place: ref, compact, now, time, ink, t, scene, h
   const [marking, setMarking] = useState(false);
   const [archiving, archive] = useArchive(ref, t);
   const [shown, setShown] = useState(false);
-  const place = useMemo(() => workspace && placeOf(workspace, [], now), [workspace, now]);
+  const place = useMemo(() => workspace && placeOf(workspace, hands, now), [workspace, hands, now]);
   const paint = useCallback((raster: Raster) => { if (place) scene.plant(raster, place, time); }, [scene, place, time]);
   if (!workspace || !place) return null;
   const name = workspaceName(workspace);
@@ -125,7 +132,7 @@ const Row = memo(function Row({ place: ref, compact, now, time, ink, t, scene, h
   // One press archives. Paseo stops an archive that would lose work, and only then is there something to ask.
   const leave = async () => {
     const losses = await archive(false);
-    if (losses?.length) onStopped({ workspace: ref, losses });
+    if (losses?.length) onStopped({ workspace: ref, place, losses });
     else if (losses) onShipped(ref.key, place);
   };
   return (
@@ -199,17 +206,18 @@ function useArchive(ref: WorkspaceRef, t: T) {
 /** What was just archived, packed away in a corner where it covers no button. */
 function Shipment({ place, scene, time, onDone }: { place: Place; scene: Scene; time: Time; onDone(): void }) {
   const paint = useCallback((raster: Raster, step: number) => scene.pack(raster, place, step, time), [scene, place, time]);
-  return <View style={styles.shipment}><PlayedOnce width={PLOT.width} height={PLOT.height} scale={2} steps={PACK_STEPS} paint={paint} onDone={onDone} /></View>;
+  const span = plotSpan(place.workers.length, 3);
+  return <View style={styles.shipment}><PlayedOnce width={plotWidth(span)} height={plotHeight(plotRows(place.workers.length, span))} scale={2} steps={PACK_STEPS} paint={paint} onDone={onDone} /></View>;
 }
 
 /** Says what a stopped archive would lose, and archives all the same when told to. */
-function LossDialog({ workspace: ref, losses, ink, t, now, onShipped, onClose }: Stopped & { ink: Ink; t: T; now: number; onShipped: Shipped; onClose(): void }) {
+function LossDialog({ workspace: ref, place, losses, ink, t, onShipped, onClose }: Stopped & { ink: Ink; t: T; onShipped: Shipped; onClose(): void }) {
   const workspace = useWorkspace(ref);
   const [busy, archive] = useArchive(ref, t);
   if (!workspace) return null;
   const force = async () => {
     if (!await archive(true)) return;
-    onShipped(ref.key, placeOf(workspace, [], now));
+    onShipped(ref.key, place);
     onClose();
   };
   return (

@@ -4,14 +4,14 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { PaseoApi } from "./paseo";
 import type { Time } from "../game";
 import { useLook } from "../look-store";
-import { atHome, handKey, oldestAgentFirst, readHand, type Hand } from "./workspaces";
+import { handKey, inSight, oldestAgentFirst, readHands, type Hand } from "./workspaces";
 
-const HANDS = { where: atHome, orderBy: oldestAgentFirst, groupBy: handKey };
+const HANDS = { where: inSight, orderBy: oldestAgentFirst, groupBy: handKey };
 
-/** Every open agent on every host, read from what the app already holds. */
+/** Every agent on every host that is not archived, read from what the app already holds. */
 export function useHands(): readonly Hand[] {
   const groups = useAgents(HANDS);
-  return useMemo(() => groups.map((group) => readHand(group.key)), [groups]);
+  return useMemo(() => readHands(groups.map((group) => group.key)), [groups]);
 }
 
 /** The time, a minute at a time: enough for "3 hours". */

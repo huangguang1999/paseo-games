@@ -1,4 +1,5 @@
 import type { Group, WorkspaceRef } from "@getpaseo/plugin/client";
+import { plotRows, plotSpan } from "../game";
 
 /** How the places of each project stand on the map. */
 
@@ -62,4 +63,48 @@ export function holdLeaving(shown: readonly Estate[], now: readonly Estate[], ar
 
 export function giveUp(shown: readonly Estate[], key: string): readonly Estate[] {
   return shown.map((estate) => ({ ...estate, spots: estate.spots.filter((spot) => spot.place.key !== key) })).filter((estate) => estate.spots.length > 0);
+}
+
+/** One piece of land: a project's places, or all places that are alone in their project. */
+export interface Land {
+  key: string;
+  /** Empty where each place says its own project. */
+  title: string;
+  spots: readonly Spot[];
+}
+
+export function landsOf(estates: readonly Estate[]): readonly Land[] {
+  const alone = estates.filter((estate) => estate.spots.length === 1);
+  const shared: Land = { key: "alone", title: "", spots: alone.flatMap((estate) => estate.spots) };
+  return estates.flatMap((estate) => (estate.spots.length > 1 ? [estate] : estate === alone[0] ? [shared] : []));
+}
+
+/** A row of a land: every place in it as high as the highest, and at its end what is still free. */
+export interface Line {
+  lots: ReadonlyArray<{ spot: Spot; span: number }>;
+  rows: number;
+  free: number;
+}
+
+export function linesOf(spots: readonly Spot[], agentsAt: (place: WorkspaceRef) => number, per: number): readonly Line[] {
+  const lines: Array<{ lots: Array<{ spot: Spot; span: number }>; rows: number; free: number }> = [];
+  for (const spot of spots) {
+    const agents = agentsAt(spot.place);
+    const span = plotSpan(agents, per);
+    let line = lines.at(-1);
+    if (!line || line.free < span) lines.push(line = { lots: [], rows: 1, free: per });
+    line.lots.push({ spot, span });
+    line.rows = Math.max(line.rows, plotRows(agents, span));
+    line.free -= span;
+  }
+  return lines;
+}
+
+/** Places seen packed since the app was opened: one that comes back is unpacked where it stood. */
+const packed = new Set<string>();
+export function notePacked(key: string): void {
+  packed.add(key);
+}
+export function takePacked(key: string): boolean {
+  return packed.delete(key);
 }

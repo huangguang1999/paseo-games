@@ -16,8 +16,11 @@ const DIGITS: Readonly<Record<string, readonly string[]>> = {
 };
 
 export function countBadgeAt(raster: Raster, count: number, left: number, y: number): void {
-  if (count <= 1) return;
-  const value = count > 9 ? "9+" : String(count);
+  if (count > 1) badge(raster, count > 9 ? "9+" : String(count), left, y);
+}
+
+/** Digits and a plus on a small dark plate. */
+export function badge(raster: Raster, value: string, left: number, y: number): void {
   const width = value.length * 4 + 1;
   raster.rect(left, y, width, 7, OUTLINE);
   raster.rect(left + 1, y + 1, width - 2, 5, "#3a3550");

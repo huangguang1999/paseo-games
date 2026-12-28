@@ -1,4 +1,6 @@
 import { createInstance } from "i18next";
+import { plotHeight, plotRows, plotSpan, plotWidth } from "../client/core/game";
+import { createRaster, type Raster } from "../client/core/picture/raster";
 import type { Place, Worker } from "../client/core/world/place";
 
 function luminance(hex: string): number {
@@ -12,10 +14,16 @@ export function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-export const aWorker = (id: string, fields: Partial<Worker> = {}): Worker => ({ id, kind: "claude", working: true, action: null, stamina: null, asleep: false, machines: 0, ...fields });
+export const aWorker = (id: string, fields: Partial<Worker> = {}): Worker => ({ id, kind: "claude", stage: "working", open: true, action: null, stamina: null, asleep: false, machines: 0, ...fields });
 export const aPlace = (fields: Partial<Place> = {}): Place => ({
   seed: 7, family: 11, state: "running", wait: 0, worktree: false, pinned: false, workers: [], errands: { out: 0, home: 0 }, setup: null, water: null, heartbeats: 0, ...fields,
 });
+
+/** An empty picture as large as this place needs on a map with room for three side by side. */
+export function plotRaster({ workers }: Place): Raster {
+  const span = plotSpan(workers.length, 3);
+  return createRaster(plotWidth(span), plotHeight(plotRows(workers.length, span)));
+}
 
 /** Words as Paseo's own engine (i18next) reads them. */
 export function speak<Say>({ resources }: { resources: object }, lng: string): Say {

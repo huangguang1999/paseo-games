@@ -1,29 +1,42 @@
 import { STRIP, type Lane, type Time } from "../../../core/game";
 import { dice } from "../../../core/picture/dice";
-import { countBadge } from "./counter";
 import type { Raster } from "../../../core/picture/raster";
-import { crewOf, machinesOf, type Place } from "../../../core/world/place";
-import { FLAG, INKS, MAILBOX, OUTLINE, RAVEN, RAVEN_INKS, SPARKLE, WEEDS } from "../sprites";
-import { crop } from "./field";
+import { machinesOf, works, type Place, type Stage, type Worker } from "../../../core/world/place";
+import { FLAG, INKS, OUTLINE } from "../sprites";
+import { badge, countBadge } from "./counter";
+import { paintRow, visitors } from "./crew";
+import { fence } from "./fence";
+import { BED, CELL, pitchOf, SOIL, weed, wet, widthOf, type Square } from "./field";
 import { GRASS } from "./ground";
-import { fence, house, smoke } from "./house";
 import { machine as paintMachine } from "./machine";
-import { beats, person, postman, restPose, sleeping, working } from "./people";
 import { pigeons } from "./pigeons";
 import { construction, setupSign } from "./setup";
 import { sprinkler } from "./sprinkler";
 import { stripWater } from "./water";
 
 export const GROUND = STRIP.height - 4;
-export const ROW = { x: 68, columns: 9, cell: 9 } as const;
+const MACHINE = { x: 171, y: 21 } as const;
 
-/** Who works where along the strip, in picture pixels: each gets an equal share of the field. */
+/** Who has a place in the strip when not everybody fits. */
+const FIRST: readonly Stage[] = ["asking", "failed", "starting", "new", "working", "ready", "seen"];
+const rank = ({ stage, open }: Worker) => FIRST.indexOf(stage) + Number(!open) / 2;
+
+/** The plants of the strip in the order the agents came, and how many more there are. */
+function squares({ workers }: Place): { shown: readonly Square[]; more: number } {
+  const pitch = pitchOf(workers.length, BED.width);
+  const room = Math.floor(BED.width / pitch);
+  // The last square says how many are left out.
+  const count = workers.length > room ? room - 1 : workers.length;
+  const chosen = new Set([...workers].sort((a, b) => rank(a) - rank(b)).slice(0, count));
+  const shown = workers.filter((worker) => chosen.has(worker)).map((worker, at) => ({ worker, x: BED.x + at * pitch, bottom: GROUND, beside: pitch > CELL }));
+  return { shown, more: workers.length - count };
+}
+
+/** Which stretch of the strip belongs to which agent. */
 export function stripLanes(plot: Place): readonly Lane[] {
-  const { busy } = crewOf(plot);
-  const share = (ROW.columns * ROW.cell) / Math.max(1, busy.length);
-  const workers = busy.map((worker, index) => ({ id: worker.id, x: Math.round(ROW.x - 1 + index * share), width: Math.floor(share) }));
+  const lanes = squares(plot).shown.map((square) => ({ id: square.worker.id, x: square.x, width: widthOf(square) }));
   const owner = plot.workers.find((worker) => worker.machines > 0);
-  return owner ? [...workers, { id: owner.id, x: 170, width: 13 }] : workers;
+  return owner ? [...lanes, { id: owner.id, x: MACHINE.x - 1, width: 13 }] : lanes;
 }
 
 function staminaBar(raster: Raster, value: number, x: number, y: number): void {
@@ -34,49 +47,33 @@ function staminaBar(raster: Raster, value: number, x: number, y: number): void {
   if (filled > 0) raster.rect(x, y - 5, filled, 2, color);
 }
 
-/** The current farm from the side: house, field and fence on one line of grass. */
+/** The field in front from the side, one plant for each agent, on one line of grass. */
 export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time): void {
   raster.clear();
-  for (let row = 0; row < 4; row += 1) {
-    raster.rect(6 - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? "#9ad968" : GRASS);
-  }
-  house(raster, 8, GROUND - 24, plot.family, time === "night");
-  if (plot.pinned) raster.sprite(FLAG, 2, GROUND - 9, INKS, { outline: OUTLINE });
-  raster.sprite(MAILBOX, 41, GROUND - 8, INKS, { outline: OUTLINE });
-  if (plot.state === "running" || plot.state === "waiting") smoke(raster, 31, GROUND - 25, tick);
+  for (let row = 0; row < 4; row += 1) raster.rect(6 - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? "#9ad968" : GRASS);
   const machines = machinesOf(plot);
+  if (!plot.setup || plot.setup === "blocked") fence(raster, STRIP.width - 32, GROUND - 5, machines > 0 ? 17 : 32);
   if (machines > 0) {
-    paintMachine(raster, 171, 21, tick);
-    countBadge(raster, machines, 176, 14);
+    paintMachine(raster, MACHINE.x, MACHINE.y, tick);
+    countBadge(raster, machines, MACHINE.x + 5, MACHINE.y - 7);
   }
+  if (plot.pinned) raster.sprite(FLAG, 2, GROUND - 9, INKS, { outline: OUTLINE });
+  pigeons(raster, plot.errands, "strip", tick);
 
-  const field = ROW;
-  raster.rect(field.x - 2, GROUND - 1, field.columns * field.cell + 4, 4, "#6b431f");
-  raster.rect(field.x - 1, GROUND - 1, field.columns * field.cell + 2, 2, plot.state === "running" ? "#7d4f2a" : "#96653a");
-  for (let column = 0; column < field.columns; column += 1) crop(raster, plot, field.x + column * field.cell, GROUND - 1, column);
+  raster.rect(BED.x - 2, GROUND - 1, BED.width + 4, 4, SOIL.edge);
+  raster.rect(BED.x - 1, GROUND - 1, BED.width + 2, 2, plot.state === "running" && !plot.workers.some(works) ? SOIL.wet : SOIL.dry);
+  const { shown, more } = squares(plot);
   if (plot.state === "attention") {
     const roll = dice(plot.seed);
-    for (let weed = 0; weed < [0, 0, 5, 14, 30][plot.wait]!; weed += 1) raster.sprite(WEEDS[roll(WEEDS.length)]!, field.x + roll(field.columns * field.cell - 6), GROUND - 4, { ...INKS, g: "#35702a", G: "#69ad3e" });
-    if (plot.wait === 0 && tick % 12 < 6) raster.sprite(SPARKLE, field.x + 6 + ((tick / 12) | 0) % 6 * 13, GROUND - 14, INKS);
+    for (let at = 0; at < [0, 0, 5, 14, 30][plot.wait]!; at += 1) weed(raster, roll(3), BED.x + roll(BED.width - 6), GROUND - 4);
   }
-  if (!plot.setup || plot.setup === "blocked") fence(raster, STRIP.width - 32, GROUND - 5, machines > 0 ? 19 : 32);
-  if (plot.state === "failed") raster.sprite(RAVEN[tick % 14 < 9 ? "stand" : "peck"], STRIP.width - 24, GROUND - 13, { ...INKS, ...RAVEN_INKS }, { outline: "#8d86ad" });
+  for (const square of shown) if (wet(square)) raster.rect(square.x, GROUND - 1, widthOf(square), 2, SOIL.wet);
+  paintRow(raster, plot, shown, tick, ({ stamina }, at) => { if (stamina !== null) staminaBar(raster, stamina, at.x, at.y); });
+  if (more > 0) badge(raster, `+${more}`, BED.x + BED.width - (more > 9 ? 14 : 12), GROUND - 10);
   if (plot.water) stripWater(raster, plot.water, tick);
-  if (plot.heartbeats > 0) sprinkler(raster, plot.heartbeats, 140, 25, 18, tick);
-
-  const { busy, resting } = crewOf(plot);
-  const ways = beats(busy.length, field.x - 1, field.columns * field.cell, field.cell, () => GROUND - 14);
-  busy.forEach((worker, index) => {
-    const at = working(raster, worker, index, tick, ways[index]!);
-    if (worker.stamina !== null && !worker.asleep) staminaBar(raster, worker.stamina, at.x, at.y);
-  });
-  resting.slice(0, 1).forEach((worker) => {
-    if (worker.asleep) sleeping(raster, worker, 53, GROUND - 14, tick);
-    else person(raster, worker, restPose(plot, tick), 53, GROUND - 14);
-  });
-  if (plot.state === "needs_input") postman(raster, 41, GROUND - 14, tick);
+  if (plot.heartbeats > 0) sprinkler(raster, plot.heartbeats, 157, 25, tick);
+  visitors(raster, plot, shown, { x: BED.x + BED.width, bottom: GROUND }, tick);
   if (plot.setup === "blocked") setupSign(raster, 157, 18);
   else if (plot.setup) construction(raster, plot.setup, 153, 28, 17, tick);
-  pigeons(raster, plot.errands, "strip", tick);
   if (time === "night") raster.night();
 }
