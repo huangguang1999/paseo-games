@@ -2,11 +2,11 @@ import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plu
 import type { Group, WorkspaceRef } from "@getpaseo/plugin/client";
 import { describe, expect, it, vi } from "vitest";
 import { lasted, lossText, messages, type T } from "../client/core/strings";
-import { actionOf, doingAfter, followDoing, type Doing, type ToolCall } from "../client/core/world/activity";
+import { actionOf, doingAfter, followDoing, followQueued, IDLE, type Doing, type ToolCall } from "../client/core/world/activity";
 import { archiveWorkspace } from "../client/core/world/archive";
 import { alongRoads, giveUp, holdLeaving, settle, type Estate } from "../client/core/world/estates";
 import { followFacts, staminaOf, workspaceFacts, type HostFacts } from "../client/core/world/facts";
-import { readLastReply } from "../client/core/world/last-reply";
+import { readLastReply, replyLine } from "../client/core/world/last-reply";
 import { crewOf, kindOf, placeState, waitStep, type Place } from "../client/core/world/place";
 import { asksReader, atHome, byPlace, comparePlaces, errandsByPlace, handKey, longestWaitFirst, onMap, placeKey, placeOf, projectGroup, readHand, readyToReview, workspaceOfPath } from "../client/core/world/workspaces";
 import { aPlace, aWorker, speak } from "./helpers";
@@ -199,11 +199,53 @@ describe("what a snapshot leaves out", () => {
   });
 
   it("puts an agent to sleep while its context is compacted", () => {
-    const awake = { action: "read", asleep: false } as const;
+    const awake: Doing = { ...IDLE, action: "read" };
     const asleep = doingAfter(awake, { type: "compaction", status: "loading" });
-    expect(asleep).toEqual({ action: "read", asleep: true });
+    expect(asleep).toEqual({ ...awake, asleep: true });
     expect(doingAfter(asleep, { type: "compaction", status: "completed" })).toEqual(awake);
     expect(doingAfter(awake, { type: "user_message", text: "hi" })).toBe(awake);
+  });
+
+  it("follows the latest task list as tasks finish or a new list replaces it", () => {
+    const todo = (...done: boolean[]) => ({ type: "todo" as const, items: done.map((completed, at) => ({ text: `t${at}`, completed })) });
+    const started = doingAfter(IDLE, todo(true, false, false));
+    expect(started.tasks).toEqual({ done: 1, total: 3 });
+    expect(doingAfter(started, todo(true, false, false))).toBe(started);
+    const progressed = doingAfter(started, todo(true, true, false));
+    expect(progressed.tasks).toEqual({ done: 2, total: 3 });
+    const replaced = doingAfter(progressed, todo(false, false, false, false, true));
+    expect(replaced.tasks).toEqual({ done: 1, total: 5 });
+    expect(doingAfter(replaced, todo()).tasks).toBeNull();
+  });
+
+  it("counts consecutive failed calls in a turn, once per call, until one succeeds or a turn begins", () => {
+    const call = (callId: string, status: "running" | "completed" | "failed", error: unknown = null) => ({
+      type: "tool_call" as const, callId, name: "Bash", status, error, detail: { type: "shell" as const, command: "npm test" },
+    }) as Parameters<typeof doingAfter>[1];
+    const external = {
+      type: "tool_call" as const, callId: "ext", name: "task_notification", status: "completed" as const, error: null,
+      detail: { type: "plain_text" as const, text: "done" },
+    };
+
+    const running = doingAfter(IDLE, call("c1", "running"));
+    expect(running).toMatchObject({ action: "test", failures: 0, failure: null });
+    const first = doingAfter(running, call("c1", "failed", "Exit 1\n  at line 2"));
+    expect(first).toMatchObject({ failures: 1, failure: "Exit 1 at line 2" });
+    expect(doingAfter(first, call("c1", "failed", "Exit 1\n  at line 2"))).toBe(first);
+    expect(doingAfter(first, call("c1", "failed", "Exit 2"))).toMatchObject({ failures: 1, failure: "Exit 2" });
+    expect(doingAfter(first, external)).toBe(first);
+
+    const longError = `Error: ${"x".repeat(150)}`;
+    const second = doingAfter(doingAfter(first, call("c2", "running")), call("c2", "failed", longError));
+    expect(second.failures).toBe(2);
+    expect(second.failure!.length).toBeLessThanOrEqual(120);
+    expect(second.failure!.startsWith("Error: xxx")).toBe(true);
+
+    expect(doingAfter(second, call("c3", "completed"))).toMatchObject({ failures: 0, failure: null });
+    const withList = doingAfter(second, { type: "todo", items: [{ text: "fix", completed: false }] });
+    expect(doingAfter(withList, { type: "user_message", text: "try again" })).toMatchObject({
+      tasks: { done: 0, total: 1 }, failures: 0, failure: null,
+    });
   });
 
   it("knows what an agent was at before the reader came, unless something newer is heard first", async () => {
@@ -222,11 +264,11 @@ describe("what a snapshot leaves out", () => {
     const late = follow();
     await vi.waitFor(() => expect(late.timeline.refetch).toHaveBeenCalledTimes(1));
     late.answer([{ type: "tool_call", name: "Read", detail: { type: "read", filePath: "a" } }, loading]);
-    await vi.waitFor(() => expect(late.heard).toEqual([{ action: "read", asleep: true }]));
+    await vi.waitFor(() => expect(late.heard).toEqual([{ ...IDLE, action: "read", asleep: true }]));
     // What was missed while the host was away is read again.
     late.tell({ type: "subscription_restored" });
     late.answer([{ type: "tool_call", name: "Read", detail: { type: "read", filePath: "a" } }, { ...loading, status: "completed" }]);
-    await vi.waitFor(() => expect(late.heard.at(-1)).toEqual({ action: "read", asleep: false }));
+    await vi.waitFor(() => expect(late.heard.at(-1)).toEqual({ ...IDLE, action: "read", asleep: false }));
 
     const passed = follow();
     await vi.waitFor(() => expect(passed.timeline.refetch).toHaveBeenCalledTimes(1));
@@ -234,6 +276,38 @@ describe("what a snapshot leaves out", () => {
     passed.answer([loading]);
     await new Promise((done) => setTimeout(done));
     expect(passed.heard).toEqual([]);
+
+    const listed = follow();
+    await vi.waitFor(() => expect(listed.timeline.refetch).toHaveBeenCalledTimes(1));
+    listed.tell({ type: "timeline", item: { type: "todo", items: [{ text: "new", completed: true }] } });
+    listed.answer([{ type: "todo", items: [{ text: "old", completed: false }, { text: "old2", completed: false }] }]);
+    await new Promise((done) => setTimeout(done));
+    expect(listed.heard).toEqual([{ ...IDLE, tasks: { done: 1, total: 1 } }]);
+    listed.tell({
+      type: "timeline",
+      item: { type: "tool_call", callId: "c1", name: "Bash", status: "failed", error: "boom", detail: { type: "shell", command: "npm test" } },
+    });
+    expect(listed.heard.at(-1)?.failures).toBe(1);
+    listed.tell({ type: "turn_started" });
+    expect(listed.heard.at(-1)).toMatchObject({ tasks: { done: 1, total: 1 }, failures: 0, failure: null });
+  });
+
+  it("follows how many messages wait in an agent's queue", () => {
+    const heard: number[] = [];
+    let send = (_state: { held: boolean; items: unknown[] }) => {};
+    const api = {
+      agents: { ref: () => ({ queue: { subscribe: (listener: typeof send) => { send = listener; return () => {}; } } }) },
+    } as unknown as Parameters<typeof followQueued>[0];
+    const stop = followQueued(api, "a1", (count) => heard.push(count));
+    send({ held: false, items: [] });
+    send({ held: false, items: [{ id: "m1" }, { id: "m2" }] });
+    send({ held: false, items: [{ id: "m1" }, { id: "m2" }] });
+    send({ held: false, items: [] });
+    stop();
+    send({ held: false, items: [{ id: "m3" }] });
+    expect(heard).toEqual([2, 0]);
+    const unsupported = { agents: { ref: () => ({ queue: { subscribe: () => { throw new Error("unsupported"); } } }) } } as unknown as Parameters<typeof followQueued>[0];
+    expect(() => followQueued(unsupported, "a1", () => {})()).not.toThrow();
   });
 });
 
@@ -288,5 +362,43 @@ describe("the last reply", () => {
     const said = (text: string) => ({ type: "assistant_message", text });
     await expect(readLastReply(apiWith([said("one"), said("two"), said("  "), { type: "tool_call" }]), "a1")).resolves.toBe("two");
     await expect(readLastReply(apiWith([{ type: "user_message", text: "hi" }]), "a1")).resolves.toBeNull();
+  });
+
+  it("turns Markdown into one clean line, or null when only blocks and tables remain", () => {
+    const markdown = [
+      "## Harvest report",
+      "",
+      "```ts",
+      "const hidden = true;",
+      "```",
+      "",
+      "| File | State |",
+      "| --- | --- |",
+      "| farm.ts | ok |",
+      "",
+      "Name | Count",
+      "--- | ---: ",
+      "wheat | 3",
+      "",
+      "All checks pass in [`world.test.ts`](file:///tmp/world.test.ts#L1-L9) and [wiki](https://en.wikipedia.org/wiki/Seed_(plant)).",
+    ].join("\n");
+    expect(replyLine(markdown)).toBe("Harvest report All checks pass in world.test.ts and wiki.");
+    expect(replyLine("```sh\nnpm test\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n###  \n[](https://x.test)")).toBeNull();
+  });
+
+  it("cuts a long reply at ninety characters without splitting an emoji or ideograph", () => {
+    expect(replyLine("农".repeat(90))).toBe("农".repeat(90));
+    const cjk = replyLine("农".repeat(95))!;
+    expect(cjk).toBe(`${"农".repeat(89)}…`);
+    expect(cjk).toHaveLength(90);
+
+    for (const unit of ["😀", "👨‍👩‍👧‍👦", "𠮷"]) {
+      const cut = replyLine(`${"a".repeat(88)}${unit}尾声`)!;
+      expect(cut.endsWith("…")).toBe(true);
+      expect(cut.length).toBeLessThanOrEqual(90);
+      expect(cut).toBe(`${"a".repeat(88)}…`);
+      expect(cut).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\u200d…$/);
+    }
+    expect(replyLine(`${"a".repeat(78)}👨‍👩‍👧‍👦${"b".repeat(20)}`)).toBe(`${"a".repeat(78)}👨‍👩‍👧‍👦…`);
   });
 });
