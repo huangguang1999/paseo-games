@@ -129,7 +129,7 @@ export interface Scene {
   /** Ground no place has taken yet, at the end of a row, in a picture as large as the places beside it. */
   free(raster: Raster, seed: number, time: Time, season: Season): void;
   /** One workspace on the map, on a clear ground, in a picture of `plotWidth` and at least the `plotRows` it needs. `away` means its host cannot be reached. */
-  plot(raster: Raster, place: Place, tick: number, time: Time, away: boolean): void;
+  plot(raster: Raster, place: Place, tick: number, time: Time, season: Season, away: boolean): void;
   /** The workspace in front, seen from the side, beside its tabs. */
   strip(raster: Raster, place: Place, tick: number, time: Time, season: Season): void;
   /** Where each agent is in that picture; with too many, whoever matters most. */
@@ -138,7 +138,7 @@ export interface Scene {
   /** The way from a place to the one on its right, which an agent of the first one started. */
   link(raster: Raster, time: Time): void;
   /** A place just archived, being packed away; `step` runs from 0 to `PACK_STEPS - 1`, where only what it is packed in is left. */
-  pack(raster: Raster, place: Place, step: number, time: Time): void;
+  pack(raster: Raster, place: Place, step: number, time: Time, season: Season): void;
   pot(raster: Raster, pot: Pot, tick: number, time: Time): void;
   /** What brings the results of last night's scheduled tasks; lit until the reader has looked. */
   news(raster: Raster, lit: boolean, tick: number, time: Time): void;

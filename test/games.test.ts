@@ -74,7 +74,7 @@ describe.each(games)("%s", (_id, game: Game) => {
   /** A place on the map, in a picture of the size it asks for. */
   const plotted = (place: Place, tick: number, time: Time = "day", away = false) => {
     const raster = plotRaster(place);
-    game.scene.plot(raster, place, tick, time, away);
+    game.scene.plot(raster, place, tick, time, "summer", away);
     return raster.data;
   };
 
@@ -147,7 +147,7 @@ describe.each(games)("%s", (_id, game: Game) => {
 
   it("packs a place away step by step", () => {
     const at = aPlace({ state: "attention", workers: crew.slice(0, 2) });
-    const steps = Array.from({ length: PACK_STEPS }, (_, step) => print(painted({ width: plotWidth(1), height: plotHeight(1) }, (raster) => game.scene.pack(raster, at, step, "day"))));
+    const steps = Array.from({ length: PACK_STEPS }, (_, step) => print(painted({ width: plotWidth(1), height: plotHeight(1) }, (raster) => game.scene.pack(raster, at, step, "day", "summer"))));
     expect(new Set(steps).size).toBe(PACK_STEPS);
   });
 

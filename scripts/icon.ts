@@ -4,7 +4,8 @@ import { writeFileSync } from "node:fs";
 import { pngUri } from "../client/core/picture/png";
 import { createRaster } from "../client/core/picture/raster";
 import { farmhouse } from "../client/games/farm/backdrop/buildings";
-import { LEAF, oval, tree } from "../client/games/farm/backdrop/nature";
+import { oval, tree } from "../client/games/farm/backdrop/nature";
+import { SEASONS } from "../client/games/farm/seasons";
 import { INKS, OUTLINE, RIPE } from "../client/games/farm/sprites";
 
 const SIZE = 128;
@@ -25,8 +26,8 @@ for (const [x, y] of [[14, 22], [86, 16]] as const) {
   raster.rect(x + 5, y - 3, 14, 3, "#fffdf6");
   raster.rect(x, y + 4, 26, 1, "#dfeaf2");
 }
-tree(raster, 106, 78, 17, 3, LEAF, "#e4573f");
-farmhouse(raster, 12, 92, false);
+tree(raster, 106, 78, 17, 3, SEASONS.summer.leaf, SEASONS.summer.fruit, "summer");
+farmhouse(raster, 12, 92, false, "summer");
 raster.rect(0, 99, SIZE, 1, "#5b3a1c");
 raster.rect(0, 100, SIZE, 12, "#8d5c33");
 raster.rect(0, 112, SIZE, 1, "#a87544");

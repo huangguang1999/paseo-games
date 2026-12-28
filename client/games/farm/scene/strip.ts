@@ -1,13 +1,13 @@
-import { STRIP, type Lane, type Time } from "../../../core/game";
+import { STRIP, type Lane, type Season, type Time } from "../../../core/game";
 import { dice } from "../../../core/picture/dice";
 import type { Raster } from "../../../core/picture/raster";
 import { machinesOf, queuedOf, stuck, tasksOf, works, type Place, type Stage, type Worker } from "../../../core/world/place";
+import { SEASONS } from "../seasons";
 import { FLAG, INKS, OUTLINE } from "../sprites";
 import { badge, countBadge } from "./counter";
 import { paintRow, visitors } from "./crew";
 import { fence } from "./fence";
 import { BED, CELL, pitchOf, SOIL, weed, wet, widthOf, type Square } from "./field";
-import { GRASS } from "./ground";
 import { machine as paintMachine } from "./machine";
 import { mine } from "./mine";
 import { pigeons } from "./pigeons";
@@ -18,6 +18,8 @@ import { BOARD, MAIL, mailbox, noticeBoard, YARD } from "./yard";
 
 export const GROUND = STRIP.height - 4;
 const MACHINE = { x: 201, y: 21 } as const;
+/** Where snow lies a little higher, on the grass either side of the bed. */
+const DRIFTS = [[YARD + 9, 5], [YARD + 16, 4], [BED.x + BED.width + 4, 6], [BED.x + BED.width + 13, 4]] as const;
 
 /** Who has a place in the strip when not everybody fits. */
 const FIRST: readonly Stage[] = ["asking", "failed", "starting", "new", "working", "ready", "seen"];
@@ -53,15 +55,17 @@ function staminaBar(raster: Raster, value: number, x: number, y: number): void {
 }
 
 /** The field in front from the side, one plant for each agent, on one line of grass. */
-export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time): void {
+export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time, season: Season): void {
+  const s = SEASONS[season];
   raster.clear();
   const [tasks, queued] = [tasksOf(plot), queuedOf(plot)];
   const left = queued > 0 ? 2 : tasks ? BOARD.x + 1 : YARD + 6;
-  for (let row = 0; row < 4; row += 1) raster.rect(left - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? "#9ad968" : GRASS);
+  for (let row = 0; row < 4; row += 1) raster.rect(left - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? s.stripTop : s.grass);
   if (queued > 0) mailbox(raster, queued);
   if (tasks) noticeBoard(raster, tasks);
   const machines = machinesOf(plot);
-  if (!plot.setup || plot.setup === "blocked") fence(raster, STRIP.width - 32, GROUND - 5, machines > 0 ? 17 : 32);
+  if (!plot.setup || plot.setup === "blocked") fence(raster, STRIP.width - 32, GROUND - 5, machines > 0 ? 17 : 32, season);
+  if (season === "winter") for (const [x, width] of DRIFTS) raster.rect(x, GROUND - 1, width, 1, s.snow[2]);
   if (machines > 0) {
     paintMachine(raster, MACHINE.x, MACHINE.y, tick);
     countBadge(raster, machines, MACHINE.x + 5, MACHINE.y - 7);
@@ -85,6 +89,6 @@ export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time
   if (plot.heartbeats > 0) sprinkler(raster, plot.heartbeats, 187, 25, tick);
   visitors(raster, plot, shown, { x: BED.x + BED.width, bottom: GROUND }, tick);
   if (plot.setup === "blocked") setupSign(raster, 187, 18);
-  else if (plot.setup) construction(raster, plot.setup, 183, 28, 17, tick);
+  else if (plot.setup) construction(raster, plot.setup, 183, 28, 17, tick, season);
   if (time === "night") raster.night();
 }

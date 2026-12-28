@@ -1,4 +1,4 @@
-import { PLOT, type Time } from "../../../core/game";
+import { PLOT, type Season, type Time } from "../../../core/game";
 import { dice } from "../../../core/picture/dice";
 import type { Raster } from "../../../core/picture/raster";
 import { machinesOf, works, type Place } from "../../../core/world/place";
@@ -49,10 +49,10 @@ function soil(raster: Raster, plot: Place, tick: number): void {
 }
 
 /** One field, seen from above, on a clear ground: behind it stands what belongs to the whole workspace. */
-export function paintPlot(raster: Raster, plot: Place, tick: number, time: Time, away: boolean, packing = -1): void {
+export function paintPlot(raster: Raster, plot: Place, tick: number, time: Time, season: Season, away: boolean, packing = -1): void {
   raster.clear();
   const { width, height } = raster;
-  if (plot.worktree) fence(raster, 0, PLOT.head - 6, width);
+  if (plot.worktree) fence(raster, 0, PLOT.head - 6, width, season);
   if (packing < 4) soil(raster, plot, tick);
 
   const placed = squares(raster, plot);
@@ -67,7 +67,7 @@ export function paintPlot(raster: Raster, plot: Place, tick: number, time: Time,
   }
   if (plot.pinned) raster.sprite(FLAG, 1, 1, INKS, { outline: OUTLINE });
   if (plot.setup === "blocked") setupSign(raster, 10, PLOT.head - 10);
-  else if (plot.setup) construction(raster, plot.setup, 2, PLOT.head - 6, 35, tick);
+  else if (plot.setup) construction(raster, plot.setup, 2, PLOT.head - 6, 35, tick, season);
   if (plot.heartbeats > 0) sprinkler(raster, plot.heartbeats, 14, 6, tick);
   pigeons(raster, plot.errands, "plot", tick);
 

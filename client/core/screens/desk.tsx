@@ -10,7 +10,7 @@ import { useGame } from "../look-store";
 import { Picture, PlayedOnce } from "../picture/picture";
 import type { Raster } from "../picture/raster";
 import { lasted, lossText, useText, type T } from "../strings";
-import { Plate, PlateButton, useInk, Words, type Ink } from "../ui";
+import { Plate, PlateButton, useInk, useSeason, Words, type Ink } from "../ui";
 import { archiveWorkspace } from "../world/archive";
 import { useLastReply } from "../world/last-reply";
 import { notePacked } from "../world/estates";
@@ -205,7 +205,8 @@ function useArchive(ref: WorkspaceRef, t: T) {
 
 /** What was just archived, packed away in a corner where it covers no button. */
 function Shipment({ place, scene, time, onDone }: { place: Place; scene: Scene; time: Time; onDone(): void }) {
-  const paint = useCallback((raster: Raster, step: number) => scene.pack(raster, place, step, time), [scene, place, time]);
+  const season = useSeason();
+  const paint = useCallback((raster: Raster, step: number) => scene.pack(raster, place, step, time, season), [scene, place, time, season]);
   const span = plotSpan(place.workers.length, 3);
   return <View style={styles.shipment}><PlayedOnce width={plotWidth(span)} height={plotHeight(plotRows(place.workers.length, span))} scale={2} steps={PACK_STEPS} paint={paint} onDone={onDone} /></View>;
 }

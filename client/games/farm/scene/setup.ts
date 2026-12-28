@@ -1,3 +1,4 @@
+import type { Season } from "../../../core/game";
 import type { Raster } from "../../../core/picture/raster";
 import type { Setup } from "../../../core/world/facts";
 import { INKS, OUTLINE, TOOLS } from "../sprites";
@@ -13,11 +14,11 @@ const BROKEN_A = [
   "...........w",
 ];
 
-export function construction(raster: Raster, setup: Exclude<Setup, "blocked">, x: number, y: number, width: number, tick: number): void {
+export function construction(raster: Raster, setup: Exclude<Setup, "blocked">, x: number, y: number, width: number, tick: number, season: Season): void {
   const narrow = width <= 20;
   if (setup === "running") {
     const built = Math.floor(width / 2) + 1;
-    fence(raster, x, y, built);
+    fence(raster, x, y, built, season);
     const post = x + Math.floor((built - 1) / 8) * 8;
     const down = tick % 2 === 1;
     raster.sprite(TOOLS.hammer, post - 3, y - (down ? 6 : 11), INKS, { outline: OUTLINE });
@@ -30,7 +31,7 @@ export function construction(raster: Raster, setup: Exclude<Setup, "blocked">, x
     raster.dot(x, y - 1, "#e8bd80");
     raster.sprite(BROKEN_A, x + 4, y + 1, INKS, { outline: OUTLINE });
   } else {
-    fence(raster, x, y, 8);
+    fence(raster, x, y, 8, season);
     raster.sprite(BROKEN_A, x + 9, y + 1, INKS, { outline: OUTLINE });
   }
   if (narrow || setup === "failed") return;

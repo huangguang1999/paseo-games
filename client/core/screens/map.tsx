@@ -129,7 +129,7 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
                       {lots.map(({ spot: { place, joined, leaving }, span }, index) => (
                         <Plot key={place.key} place={place} span={span} rows={rows} joined={joined && index > 0} alone={title === ""} hands={crews.get(placeKey(place.hostId, place.id)) ?? NOBODY}
                           facts={factsOf(id).workspaces.get(place.id)} errands={errands.get(placeKey(place.hostId, place.id))}
-                          scale={scale} now={now} time={time} ink={ink} t={t} scene={game.scene} onOpen={away.has(id) ? null : open} onPacked={leaving ? packed : null} />
+                          scale={scale} now={now} time={time} season={season} ink={ink} t={t} scene={game.scene} onOpen={away.has(id) ? null : open} onPacked={leaving ? packed : null} />
                       ))}
                       {free > 0 && dug && <Free seed={seedOf(lots[0]!.spot.place.id)} span={free} rows={rows} scale={scale} time={time} season={season} scene={game.scene} />}
                     </View>
@@ -155,8 +155,8 @@ function useAgentsAt(crews: ReadonlyMap<string, readonly Hand[]>): (place: Works
   }, [crews]);
 }
 
-const Plot = memo(function Plot({ place: ref, span, rows, joined, alone, hands, facts, errands, scale, now, time, ink, t, scene, onOpen, onPacked }: {
-  place: WorkspaceRef; span: number; rows: number; joined: boolean; hands: readonly Hand[]; facts?: WorkspaceFacts; errands?: Errands; scale: number; now: number; time: Time; ink: Ink; t: T; scene: Scene;
+const Plot = memo(function Plot({ place: ref, span, rows, joined, alone, hands, facts, errands, scale, now, time, season, ink, t, scene, onOpen, onPacked }: {
+  place: WorkspaceRef; span: number; rows: number; joined: boolean; hands: readonly Hand[]; facts?: WorkspaceFacts; errands?: Errands; scale: number; now: number; time: Time; season: Season; ink: Ink; t: T; scene: Scene;
   /** Its project has no other place, and no sign. */
   alone: boolean;
   onOpen: ((ref: WorkspaceRef) => void) | null;
@@ -179,8 +179,8 @@ const Plot = memo(function Plot({ place: ref, span, rows, joined, alone, hands, 
   const seen = last.current;
   const away = onOpen === null;
   const shown = seen?.place;
-  const paint = useCallback((raster: Raster, tick: number) => { if (shown) scene.plot(raster, shown, tick, time, away); }, [scene, shown, time, away]);
-  const pack = useCallback((raster: Raster, step: number) => { if (shown) scene.pack(raster, shown, step, time); }, [scene, shown, time]);
+  const paint = useCallback((raster: Raster, tick: number) => { if (shown) scene.plot(raster, shown, tick, time, season, away); }, [scene, shown, time, season, away]);
+  const pack = useCallback((raster: Raster, step: number) => { if (shown) scene.pack(raster, shown, step, time, season); }, [scene, shown, time, season]);
   const unpack = useCallback((raster: Raster, step: number) => pack(raster, PACK_STEPS - 1 - step), [pack]);
   const packed = useCallback(() => onPacked?.(ref.key), [onPacked, ref.key]);
   const [back, setBack] = useState(() => takePacked(ref.key));

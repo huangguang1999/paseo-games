@@ -1,15 +1,17 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { LINK, NEWS, PACK_STEPS, PLOT, plotHeight, plotWidth, POT, STRIP, type Pot, type Time } from "../client/core/game";
+import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLOT, plotHeight, plotWidth, POT, STRIP, type Pot, type Season, type Time } from "../client/core/game";
 import { createRaster, type Raster } from "../client/core/picture/raster";
 import { ICON_ART } from "../client/core/skin/icon-art";
 import type { Place } from "../client/core/world/place";
 import { FARM_ICONS } from "../client/games/farm/icons";
+import { FARM_LOOKS } from "../client/games/farm/looks";
 import { LEAF, PLANTS, plantOf, RARITIES } from "../client/games/farm/plants";
 import { farmScene } from "../client/games/farm/scene";
-import { RIPE } from "../client/games/farm/sprites";
+import { EARTH } from "../client/games/farm/scene/ground";
+import { CLOTHES, RIPE } from "../client/games/farm/sprites";
 import { GROUND_ROW, POUR_FRAMES } from "../client/games/farm/working-art";
-import { aPlace, aWorker, plotRaster } from "./helpers";
+import { aPlace, aWorker, contrast, plotRaster } from "./helpers";
 
 /** What only the farm promises; what every game must hold to is in `games.test.ts`. */
 
@@ -43,7 +45,7 @@ type View = "plot" | "strip";
 function draw(view: View, fields: Partial<Place>, tick = 0, time: Time = "day"): Raster {
   const place = aPlace({ state: "done", ...fields });
   const raster = view === "plot" ? plotRaster(place) : createRaster(STRIP.width, STRIP.height);
-  if (view === "plot") farmScene.plot(raster, place, tick, time, false);
+  if (view === "plot") farmScene.plot(raster, place, tick, time, "summer", false);
   else farmScene.strip(raster, place, tick, time, "summer");
   return raster;
 }
@@ -100,7 +102,7 @@ describe("a field", () => {
   it("keeps the plants in the middle when the row is higher than it needs", () => {
     const place = aPlace({ state: "done", workers: [aWorker("a", { stage: "seen" })] });
     const tall = createRaster(plotWidth(1), plotHeight(2));
-    farmScene.plot(tall, place, 0, "day", false);
+    farmScene.plot(tall, place, 0, "day", "summer", false);
     const small = draw("plot", place);
     const greens = (raster: Raster) => { const rows: number[] = []; for (let at = 0; at < raster.data.length; at += 4) if (raster.data[at + 1]! > raster.data[at]! + 20) rows.push(Math.floor(at / 4 / raster.width)); return Math.min(...rows); };
     expect(greens(tall)).toBe(greens(small) + 10);
@@ -243,7 +245,7 @@ describe("packing a farm", () => {
   const place = aPlace({ state: "attention", workers: [aWorker("a"), aWorker("b", { stage: "seen" })] });
   const pack = (step: number, time: Time = "day") => {
     const raster = plotRaster(place);
-    farmScene.pack(raster, place, step, time);
+    farmScene.pack(raster, place, step, time, "summer");
     return raster;
   };
 
@@ -317,7 +319,7 @@ describe("the farm's pictures", () => {
       const place = aPlace({ seed, state: "done", workers: Array.from({ length: count }, (_, at) => aWorker(`w${at}`, { stage: "seen" })) });
       const clear = draw("plot", place);
       const away = plotRaster(place);
-      farmScene.plot(away, place, 0, "day", true);
+      farmScene.plot(away, place, 0, "day", "summer", true);
       const { width, height } = clear;
       let clouded = 0;
       for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
@@ -330,3 +332,111 @@ describe("the farm's pictures", () => {
     }
   });
 });
+
+describe("the seasons", () => {
+  const place = aPlace({ state: "done", pinned: true, workers: [aWorker("a", { stage: "ready" }), aWorker("b", { stage: "seen" })] });
+  const paint = (width: number, height: number, fn: (raster: Raster) => void) => {
+    const raster = createRaster(width, height);
+    fn(raster);
+    return raster;
+  };
+  const scenes = (time: Time, season: Season) => ({
+    backdrop: paint(BACKDROP.width, BACKDROP.height, (raster) => farmScene.backdrop(raster, time, season)),
+    ground: paint(GROUND_TILE, GROUND_TILE, (raster) => farmScene.ground(raster, time, season)),
+    home: paint(HOME.width, HOME.height, (raster) => farmScene.home(raster, time, season)),
+    earth: paint(GROUND_TILE, GROUND_TILE, (raster) => farmScene.earth(raster, time, season)),
+    free: paint(plotWidth(3), plotHeight(1), (raster) => farmScene.free(raster, 7, time, season)),
+    strip: paint(STRIP.width, STRIP.height, (raster) => farmScene.strip(raster, place, 0, time, season)),
+  });
+  const hashes = (time: Time, season: Season) => Object.fromEntries(Object.entries(scenes(time, season)).map(([name, raster]) => [name, hash(raster)]));
+
+  it("paints summer pixel for pixel as it always did, by day and by night", () => {
+    expect(hashes("day", "summer")).toEqual({
+      backdrop: "1ed35234caef2da05408c34543fa9fd4e9420517",
+      ground: "005e571399beb651fe4ff64dbceec0cc14c1e4dc",
+      home: "f701f0881929a4f0c111efadde2ce949128da2ee",
+      earth: "d4c8734073d71c2aa5b13899f89b6f94390be55d",
+      free: "a074be26a4cb6b2c20af637f7d53d6236685af80",
+      strip: "5113fe509c19b883fb85f32f01892e539c2281a7",
+    });
+    expect(hashes("night", "summer")).toEqual({
+      backdrop: "5e7b813ef180ad09a7be797b70fcea4d1277e0fb",
+      ground: "9d6e63f682a6f55a97e83975e975284d1c2222c7",
+      home: "9de76465ba80d4ecde484adfc185d28613406b57",
+      earth: "af386f73e51ca1ec66686a48c0159974c23b1361",
+      free: "2f82636a0c8110e05b547cbe5574461da1ffd729",
+      strip: "6015b0642c116d3c1c90abcead26b03925fa5517",
+    });
+  });
+
+  const allSeasons: readonly Season[] = ["spring", "summer", "autumn", "winter"];
+
+  it("gives each season a picture of its own across the land, while keeping every draw deterministic", () => {
+    for (const time of ["day", "night"] as const) {
+      const bySeason = allSeasons.map((season) => hashes(time, season));
+      for (const part of ["backdrop", "ground", "home", "free", "strip"] as const) {
+        expect(new Set(bySeason.map((set) => set[part])).size, `${part} ${time}`).toBe(4);
+      }
+      expect(bySeason[3]!.earth).not.toBe(bySeason[1]!.earth);
+      expect(hashes(time, "spring")).toEqual(bySeason[0]);
+      expect(hashes(time, "winter")).toEqual(bySeason[3]);
+    }
+  });
+
+  it("keeps the header sky, people, crop beds, scarecrow and mailbox untouched across seasons", () => {
+    for (const time of ["day", "night"] as const) {
+      const backdrops = allSeasons.map((season) => scenes(time, season).backdrop);
+      const summer = backdrops[1]!;
+      const skyBytes = 24 * BACKDROP.width * 4;
+      for (const other of backdrops) {
+        expect(other.data.subarray(0, skyBytes)).toEqual(summer.data.subarray(0, skyBytes));
+        // Mailbox head, scarecrow body, and a full crop bed with the farmhand inside it.
+        for (const [x, y, w, h] of [[205, 327, 5, 3], [340, 293, 4, 8], [366, 262, 78, 45]] as const) {
+          for (let py = y; py < y + h; py += 1) {
+            const from = (py * BACKDROP.width + x) * 4;
+            expect(other.data.subarray(from, from + w * 4)).toEqual(summer.data.subarray(from, from + w * 4));
+          }
+        }
+      }
+    }
+  });
+
+  it("keeps earth on its base colour with only light frost specks in winter, and tiles ground and earth opaque", () => {
+    const hexAt = (raster: Raster, at: number) => `#${[0, 1, 2].map((c) => raster.data[at + c]!.toString(16).padStart(2, "0")).join("")}`;
+    for (const time of ["day", "night"] as const) for (const season of allSeasons) {
+      const { ground, earth } = scenes(time, season);
+      for (let at = 3; at < ground.data.length; at += 4) {
+        expect(ground.data[at]).toBe(255);
+        expect(earth.data[at]).toBe(255);
+      }
+      let base = 0;
+      for (let at = 0; at < earth.data.length; at += 4) if (hexAt(earth, at) === EARTH[time]) base += 1;
+      expect(base / (GROUND_TILE * GROUND_TILE)).toBeGreaterThan(0.95);
+    }
+  });
+
+  it("keeps winter snow dimmer at night than people and text", () => {
+    const luminanceOf = (r: number, g: number, b: number) => {
+      const [lr, lg, lb] = [r, g, b].map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
+      return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+    };
+    const snow = scenes("night", "winter").ground;
+    let brightestSnow = 0;
+    for (let at = 0; at < snow.data.length; at += 4) {
+      brightestSnow = Math.max(brightestSnow, luminanceOf(snow.data[at]!, snow.data[at + 1]!, snow.data[at + 2]!));
+    }
+    const face = createRaster(1, 1);
+    face.dot(0, 0, CLOTHES.claude.F);
+    face.night();
+    const faceLuminance = luminanceOf(face.data[0]!, face.data[1]!, face.data[2]!);
+    // Base snow (most of the ground) stays below a person's face; even the brightest snow speck stays well below night text.
+    const baseSnow = luminanceOf(snow.data[0]!, snow.data[1]!, snow.data[2]!);
+    expect(baseSnow).toBeLessThan(faceLuminance);
+    for (const look of FARM_LOOKS) if (look.time === "night") {
+      expect(contrast(look.palette.text, `#${[0, 1, 2].map((c) => snow.data[c]!.toString(16).padStart(2, "0")).join("")}`)).toBeGreaterThan(3.5);
+      const [tr, tg, tb] = [1, 3, 5].map((at) => parseInt(look.palette.muted.slice(at, at + 2), 16)) as [number, number, number];
+      expect(brightestSnow).toBeLessThan(luminanceOf(tr, tg, tb));
+    }
+  });
+});
+

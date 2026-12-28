@@ -61,7 +61,7 @@ describe("pictures for phones", () => {
   it.each(GAMES.map((game) => [game.id, game] as const))("draws a place of %s, small enough to hold many", (_id, { scene }) => {
     const place = aPlace({ workers: [aWorker("a"), aWorker("b")] });
     const raster = plotRaster(place);
-    scene.plot(raster, place, 7, "night", false);
+    scene.plot(raster, place, 7, "night", "summer", false);
     const png = readPng(pngUri(raster, 5));
     expect(Buffer.compare(png.pixels, enlarged(raster, 5))).toBe(0);
     expect(png.size).toBeLessThan(48 * 1024);
