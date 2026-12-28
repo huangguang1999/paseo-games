@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { keptFont, keptMode, keptSounds, keptTime, timeAt } from "../client/core/web/device";
+import { keptFont, keptMode, keptSeason, keptSounds, keptTime, seasonAt, timeAt } from "../client/core/web/device";
 import { readSeen, writeSeen } from "../client/core/web/seen";
 
 describe("what is kept on this device", () => {
@@ -38,6 +38,13 @@ describe("what is kept on this device", () => {
     expect([0, 5, 6, 17, 18, 23].map(at)).toEqual(["night", "night", "day", "day", "night", "night"]);
     keptTime.write("night");
     expect(at(12)).toBe("night");
+  });
+
+  it("goes by the month until a season is picked", () => {
+    const at = (month: number) => seasonAt(new Date(2026, month - 1, 28));
+    expect([12, 1, 2, 3, 5, 6, 8, 9, 11].map(at)).toEqual(["winter", "winter", "winter", "spring", "spring", "summer", "summer", "autumn", "autumn"]);
+    keptSeason.write("summer");
+    expect(at(1)).toBe("summer");
   });
 
   it("keeps the first choice where nothing can be kept", () => {

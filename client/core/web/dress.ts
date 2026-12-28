@@ -1,8 +1,8 @@
 import { Platform } from "react-native";
 import type { Asset } from "../../../shared/assets";
-import { BACKDROP, wornFor, type Game, type Worn } from "../game";
+import { BACKDROP, wornFor, type Game, type Season, type Worn } from "../game";
 import { createRaster } from "../picture/raster";
-import { keptFont } from "./device";
+import { keptFont, keptSeason, seasonAt } from "./device";
 import { BODY_FONT_VAR, LOOK_ATTRIBUTE, MAC_APP_ATTRIBUTE, PIXEL_FONT, SCENE_VAR, skinCss } from "../skin/skin-css";
 
 const HOST_FONT_VAR = "--paseo-ui-font";
@@ -16,9 +16,9 @@ export interface PageOptions {
   onWorn(worn: Worn | null): void;
 }
 
-async function backdropUrl({ game, look }: Worn): Promise<string> {
+async function backdropUrl({ game, look }: Worn, season: Season): Promise<string> {
   const raster = createRaster(BACKDROP.width, BACKDROP.height);
-  game.scene.backdrop(raster, look.time);
+  game.scene.backdrop(raster, look.time, season);
   const bitmap = await createImageBitmap(new ImageData(raster.data, raster.width, raster.height));
   const canvas = document.createElement("canvas");
   canvas.width = raster.width * BACKDROP_SCALE;
@@ -36,7 +36,7 @@ function createDress(loadAsset: PageOptions["loadAsset"]) {
   const html = document.documentElement;
   let style: HTMLStyleElement | null = null;
   let font: Promise<FontFace | null> | null = null;
-  /** By game and time: the modes share a picture. */
+  /** By game, time and season: the modes share a picture. */
   const backdrops = new Map<string, Promise<string | null>>();
   let showing: string | null = null;
 
@@ -52,13 +52,21 @@ function createDress(loadAsset: PageOptions["loadAsset"]) {
   };
   const stopFont = keptFont.subscribe(showFont);
   const showBackdrop = async (worn: Worn | null) => {
-    const name = worn && `${worn.game.id} ${worn.look.time}`;
+    const season = seasonAt(new Date());
+    const name = worn && `${worn.game.id} ${worn.look.time} ${season}`;
+    if (name === showing) return;
     showing = name;
     if (!worn || !name) return html.style.removeProperty(SCENE_VAR);
-    if (!backdrops.has(name)) backdrops.set(name, backdropUrl(worn).catch(report("backdrop")));
+    if (!backdrops.has(name)) backdrops.set(name, backdropUrl(worn, season).catch(report("backdrop")));
     const url = await backdrops.get(name);
     if (url && showing === name) html.style.setProperty(SCENE_VAR, `url("${url}")`);
   };
+
+  let dressed: Worn | null = null;
+  const turn = () => void showBackdrop(dressed);
+  // Nothing tells when a month has gone by.
+  const calendar = setInterval(turn, 60_000);
+  const stopSeason = keptSeason.subscribe(turn);
 
   // The reader's own interface font, which the pixel font stands in front of.
   const readBodyFont = () => {
@@ -78,8 +86,9 @@ function createDress(loadAsset: PageOptions["loadAsset"]) {
   return {
     wear(worn: Worn | null) {
       undress();
+      dressed = worn;
+      turn();
       if (!worn) return;
-      void showBackdrop(worn);
       readBodyFont();
       fontWatch.observe(html, { attributes: true, attributeFilter: ["style"] });
       style = document.createElement("style");
@@ -91,6 +100,8 @@ function createDress(loadAsset: PageOptions["loadAsset"]) {
     },
     stop() {
       undress();
+      clearInterval(calendar);
+      stopSeason();
       void showBackdrop(null);
       stopFont();
       showFont();

@@ -11,6 +11,8 @@ export const en = {
   modes: { lite: "Lite", standard: "Standard", full: "Full" },
   time: "Time",
   times: { day: "Day", night: "Night", clock: "By the clock (day from 6 to 18)" },
+  season: "Season",
+  seasons: { calendar: "By the month", spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" },
   font: "Interface font",
   fontHint: "The system font is the one set in Settings → Appearance. Chats always use it.",
   fonts: { pixel: "Pixel font", system: "System font" },

@@ -1,5 +1,5 @@
 import { openExternalUrl } from "@getpaseo/plugin/client";
-import { STRIP, STRIP_LOW_END, STRIP_SCALE, type Scene, type Time } from "../game";
+import { STRIP, STRIP_LOW_END, STRIP_SCALE, type Scene, type Season, type Time } from "../game";
 import { playPicture } from "./clock";
 import { ROW_ANIMATION } from "../skin/skin-css";
 import type { Place } from "../world/place";
@@ -16,6 +16,7 @@ export interface StripInfo {
   scene: Scene;
   place: Place;
   time: Time;
+  season: Season;
   /** Lite shows only what is asked. */
   pictured: boolean;
   call: StripCall | null;
@@ -119,8 +120,8 @@ export function startStrip(): () => void {
     stopPicture();
     stopPicture = () => {};
     if (info?.pictured) {
-      const { scene, place, time } = info;
-      stopPicture = playPicture(canvas, (raster, tick) => scene.strip(raster, place, tick, time), scene.moves(place));
+      const { scene, place, time, season } = info;
+      stopPicture = playPicture(canvas, (raster, tick) => scene.strip(raster, place, tick, time, season), scene.moves(place));
       people.replaceChildren(...scene.lanes(place).map((lane) => {
         const hand = info!.hands.find((each) => each.id === lane.id);
         const spot = document.createElement("div");

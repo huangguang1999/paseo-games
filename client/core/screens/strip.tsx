@@ -5,6 +5,7 @@ import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import type { Look } from "../game";
 import { useGame, useLook } from "../look-store";
 import { useText } from "../strings";
+import { useSeason } from "../ui";
 import { currentPath, showStrip, subscribePath } from "../web/strip";
 import { useDoings } from "../world/activity";
 import { useFacts } from "../world/facts";
@@ -66,6 +67,7 @@ const idsOf = (hands: readonly Hand[]) => hands.filter(works).map((hand) => hand
 function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   const workspace = useWorkspace(here);
   const now = useMinute();
+  const season = useSeason();
   const t = useText();
   const { scene } = useGame();
   const hands = useHands();
@@ -95,10 +97,10 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   useEffect(() => {
     if (!place) return showStrip(null);
     showStrip({
-      scene, place, time: look.time, pictured, call: url ? { text, url } : null,
+      scene, place, time: look.time, season, pictured, call: url ? { text, url } : null,
       hands: mine.map((hand) => ({ id: hand.id, title: hand.title, url: urlOf("agent", hand.hostId, hand.id) })),
     });
-  }, [scene, place, look, pictured, text, url, mine]);
+  }, [scene, place, look, season, pictured, text, url, mine]);
   return null;
 }
 

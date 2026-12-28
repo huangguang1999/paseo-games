@@ -86,7 +86,7 @@ describe.each(games)("%s", (_id, game: Game) => {
       const at = aPlace({ state, wait, workers: crew.slice(0, size), pinned: size > 1, worktree: size === 1 });
       for (const tick of [0, 13, 21, 40]) {
         expect(plotted(at, tick, time).some((value) => value > 0)).toBe(true);
-        expect(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, time)).some((value) => value > 0)).toBe(true);
+        expect(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, time, "summer")).some((value) => value > 0)).toBe(true);
       }
       painted(PLANT, (raster) => game.scene.plant(raster, at, time));
     }
@@ -96,7 +96,7 @@ describe.each(games)("%s", (_id, game: Game) => {
     for (const state of states) for (const wait of [0, 1, 4] as const) {
       const at = aPlace({ state, wait, workers: [aWorker("a"), aWorker("b", { stage: "seen" })] });
       const plot = (tick: number) => print(plotted(at, tick));
-      const strip = (tick: number) => print(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, "day")));
+      const strip = (tick: number) => print(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, "day", "summer")));
       const named = `${state}, wait ${wait}`;
       expect(plot(5), named).toBe(plot(5));
       if (game.scene.moves(at)) expect([3, 4, 7, 20].some((tick) => plot(tick) !== plot(0)), named).toBe(true);
@@ -108,7 +108,7 @@ describe.each(games)("%s", (_id, game: Game) => {
     const at = (fields: Partial<Place>) => aPlace({ state: "done", workers: [aWorker("a", { stage: "seen" })], ...fields });
     const both = (place: Place, tick: number) => [
       print(plotted(place, tick)),
-      print(painted(STRIP, (raster) => game.scene.strip(raster, place, tick, "day"))),
+      print(painted(STRIP, (raster) => game.scene.strip(raster, place, tick, "day", "summer"))),
     ];
     const told = {
       setup: (["running", "failed", "blocked"] as const).map((setup) => at({ setup })),
@@ -170,14 +170,14 @@ describe.each(games)("%s", (_id, game: Game) => {
   });
 
   it("covers the page by day and by night", () => {
-    const [day, night] = (["day", "night"] as const).map((time) => painted(BACKDROP, (raster) => game.scene.backdrop(raster, time)));
+    const [day, night] = (["day", "night"] as const).map((time) => painted(BACKDROP, (raster) => game.scene.backdrop(raster, time, "summer")));
     for (const data of [day!, night!]) expect(data.every((value, at) => at % 4 !== 3 || value === 255)).toBe(true);
     expect(print(night!)).not.toBe(print(day!));
   });
 
   it("covers the ground and the earth without gaps", () => {
     for (const ground of ["ground", "earth"] as const) for (const time of ["day", "night"] as const) {
-      const data = painted({ width: GROUND_TILE, height: GROUND_TILE }, (raster) => game.scene[ground](raster, time));
+      const data = painted({ width: GROUND_TILE, height: GROUND_TILE }, (raster) => game.scene[ground](raster, time, "summer"));
       for (let at = 3; at < data.length; at += 4) expect(data[at]).toBe(255);
     }
   });
@@ -188,8 +188,8 @@ describe.each(games)("%s", (_id, game: Game) => {
   });
 
   it("draws a home, and free ground of any size", () => {
-    expect(painted(HOME, (raster) => game.scene.home(raster, "day")).some((value) => value > 0)).toBe(true);
-    const free = (span: number, seed: number) => print(painted({ width: plotWidth(span), height: plotHeight(1) }, (raster) => game.scene.free(raster, seed, "day")));
+    expect(painted(HOME, (raster) => game.scene.home(raster, "day", "summer")).some((value) => value > 0)).toBe(true);
+    const free = (span: number, seed: number) => print(painted({ width: plotWidth(span), height: plotHeight(1) }, (raster) => game.scene.free(raster, seed, "day", "summer")));
     expect(free(2, 1)).toBe(free(2, 1));
     expect(free(2, 1)).not.toBe(free(2, 2));
   });

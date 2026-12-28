@@ -12,6 +12,8 @@ export const zh: Translation = {
   modes: { lite: "简洁", standard: "标准", full: "详细" },
   time: "时间",
   times: { day: "白天", night: "夜晚", clock: "跟随本机时间（6 点到 18 点是白天）" },
+  season: "季节",
+  seasons: { calendar: "跟随月份", spring: "春天", summer: "夏天", autumn: "秋天", winter: "冬天" },
   font: "界面字体",
   fontHint: "系统字体就是 设置 → 外观 里的界面字体，对话内容始终使用它。",
   fonts: { pixel: "像素字体", system: "系统字体" },

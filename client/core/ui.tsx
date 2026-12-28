@@ -1,12 +1,14 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginIcon } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import type { Look } from "./game";
+import type { Look, Season } from "./game";
 import { useLook, wornUnder } from "./look-store";
 import { drawnIcon } from "./skin/icon-svg";
+import { keptSeason, seasonAt } from "./web/device";
 import { STATE_ICONS, type PlaceState } from "./world/place";
+import { useMinute } from "./world/use-world";
 
 /** Marks a board for the skin's pixel edge (`skin/skin-css.ts`); other themes draw the plain border below. */
 const PLATE = { dataSet: { gamesPlate: "" } } as object;
@@ -21,6 +23,13 @@ const phoneWorn = (theme: PluginTheme) => (Platform.OS === "web" ? null : wornUn
 /** The look of what stands under this theme, on a phone too; null for any other theme. */
 export function useLookUnder(theme: PluginTheme): Look | null {
   return useLook() ?? phoneWorn(theme)?.look ?? null;
+}
+
+/** Phones keep no choice, so there nothing can change it. */
+const followSeason = Platform.OS === "web" ? keptSeason.subscribe : () => () => {};
+export function useSeason(): Season {
+  useSyncExternalStore(followSeason, keptSeason.read, keptSeason.read);
+  return seasonAt(new Date(useMinute()));
 }
 
 export function useInk(theme: PluginTheme): Ink {

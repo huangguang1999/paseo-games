@@ -44,7 +44,7 @@ function draw(view: View, fields: Partial<Place>, tick = 0, time: Time = "day"):
   const place = aPlace({ state: "done", ...fields });
   const raster = view === "plot" ? plotRaster(place) : createRaster(STRIP.width, STRIP.height);
   if (view === "plot") farmScene.plot(raster, place, tick, time, false);
-  else farmScene.strip(raster, place, tick, time);
+  else farmScene.strip(raster, place, tick, time, "summer");
   return raster;
 }
 const hash = (raster: Raster) => createHash("sha1").update(raster.data).digest("hex");

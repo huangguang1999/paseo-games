@@ -14,6 +14,8 @@ import type { Place } from "./world/place";
 /** How much the page is dressed: `lite` keeps it quiet and still, `full` moves the most. */
 export type Mode = "lite" | "standard" | "full";
 export type Time = "day" | "night";
+/** Dresses the land and never the page around the reader's text. */
+export type Season = "spring" | "summer" | "autumn" | "winter";
 
 export interface Palette {
   /** Panel, and the quieter panel beside it. A look is known by its panel colour, so no two looks may share one. */
@@ -115,19 +117,19 @@ export interface Lane { id: string; x: number; width: number }
 
 export interface Scene {
   /** The picture behind the page, on every pixel. */
-  backdrop(raster: Raster, time: Time): void;
+  backdrop(raster: Raster, time: Time, season: Season): void;
   /** The ground under the whole map, repeated without a seam. */
-  ground(raster: Raster, time: Time): void;
+  ground(raster: Raster, time: Time, season: Season): void;
   /** What stands above the places, on a clear ground. */
-  home(raster: Raster, time: Time): void;
+  home(raster: Raster, time: Time, season: Season): void;
   /** The ground between the places of one project, repeated without a seam. Names are written on it. */
-  earth(raster: Raster, time: Time): void;
+  earth(raster: Raster, time: Time, season: Season): void;
   /** Ground no place has taken yet, at the end of a row, in a picture as large as the places beside it. */
-  free(raster: Raster, seed: number, time: Time): void;
+  free(raster: Raster, seed: number, time: Time, season: Season): void;
   /** One workspace on the map, on a clear ground, in a picture of `plotWidth` and at least the `plotRows` it needs. `away` means its host cannot be reached. */
   plot(raster: Raster, place: Place, tick: number, time: Time, away: boolean): void;
   /** The workspace in front, seen from the side, beside its tabs. */
-  strip(raster: Raster, place: Place, tick: number, time: Time): void;
+  strip(raster: Raster, place: Place, tick: number, time: Time, season: Season): void;
   /** Where each agent is in that picture; with too many, whoever matters most. */
   lanes(place: Place): readonly Lane[];
   /** The way from a place to the one on its right, which an agent of the first one started. */

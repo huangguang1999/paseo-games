@@ -1,4 +1,4 @@
-import type { Time } from "../game";
+import type { Season, Time } from "../game";
 
 /** What is kept on this device alone, and what the copies of this plugin on one page agree on. */
 
@@ -32,6 +32,7 @@ function kept<Value extends string>(name: string, values: readonly [Value, ...Va
 export const keptSounds = kept("sounds", ["off", "on"]);
 export const keptMode = kept("mode", ["standard", "lite", "full"]);
 export const keptTime = kept("time", ["day", "night", "clock"]);
+export const keptSeason = kept("season", ["calendar", "spring", "summer", "autumn", "winter"]);
 export const keptFont = kept("font", ["pixel", "system"]);
 
 const [SUNRISE, SUNSET] = [6, 18];
@@ -40,6 +41,13 @@ export function timeAt(now: Date): Time {
   const picked = keptTime.read();
   if (picked !== "clock") return picked;
   return now.getHours() >= SUNRISE && now.getHours() < SUNSET ? "day" : "night";
+}
+
+const SEASONS = ["winter", "spring", "summer", "autumn"] as const;
+/** The season as picked, or by the calendar of the northern half of the world. */
+export function seasonAt(now: Date): Season {
+  const picked = keptSeason.read();
+  return picked === "calendar" ? SEASONS[Math.floor(((now.getMonth() + 1) % 12) / 3)]! : picked;
 }
 
 /** Every connected host brings its own copy of this plugin, and each hears every host's agents. Only the first one on the page rings. */

@@ -3,14 +3,14 @@ import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type Vie
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { useHosts, useWorkspace, useWorkspaces, type PluginHostSummary, type PluginScreenProps, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
-import { GROUND_TILE, HOME, LINK, PACK_STEPS, PLOT, plotHeight, plotWidth, type Game, type Scene, type Time } from "../game";
+import { GROUND_TILE, HOME, LINK, PACK_STEPS, PLOT, plotHeight, plotWidth, type Game, type Scene, type Season, type Time } from "../game";
 import { LEDGER_SCREEN, Yard } from "../daily";
 import { useGame } from "../look-store";
 import { seedOf } from "../picture/dice";
 import { Picture, PlayedOnce, scaleFor } from "../picture/picture";
 import type { Raster } from "../picture/raster";
 import { lasted, useText, type T } from "../strings";
-import { Plate, StateIcon, useInk, useLookUnder, Words, type Ink } from "../ui";
+import { Plate, StateIcon, useInk, useLookUnder, useSeason, Words, type Ink } from "../ui";
 import { pictureUrl } from "../web/clock";
 import { useDoings } from "../world/activity";
 import { giveUp, holdLeaving, landsOf, linesOf, notePacked, settle, takePacked, type Estate } from "../world/estates";
@@ -32,11 +32,11 @@ const NOBODY: readonly Hand[] = [];
 
 const tiles = new Map<string, ViewStyle>();
 /** A game's ground, repeated: the grass under the whole page, or the earth of a land. */
-function tiled(game: Game, ground: "ground" | "earth", time: Time, scale: number): ViewStyle {
-  const key = `${game.id} ${ground} ${time} ${scale}`;
+function tiled(game: Game, ground: "ground" | "earth", time: Time, season: Season, scale: number): ViewStyle {
+  const key = `${game.id} ${ground} ${time} ${season} ${scale}`;
   let style = tiles.get(key);
   if (!style) {
-    const url = pictureUrl(GROUND_TILE, (raster) => game.scene[ground](raster, time));
+    const url = pictureUrl(GROUND_TILE, (raster) => game.scene[ground](raster, time, season));
     style = { backgroundImage: `url(${url})`, backgroundSize: `${GROUND_TILE * scale}px ${GROUND_TILE * scale}px` } as ViewStyle;
     tiles.set(key, style);
   }
@@ -66,6 +66,7 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
   const look = useLookUnder(theme);
   const game = useGame();
   const time = useTime(theme);
+  const season = useSeason();
   const ink = useInk(theme);
   const t = useText();
   const now = useMinute();
@@ -95,18 +96,18 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
   const open = useCallback((ref: WorkspaceRef) => openWorkspace?.({ workspaceId: ref.id, serverId: ref.hostId }), [openWorkspace]);
   const openOwn = useCallback((workspaceId: string) => openWorkspace?.({ workspaceId, serverId: host.id }), [openWorkspace, host.id]);
   const openLedger = useCallback(() => openScreen({ screenId: LEDGER_SCREEN }), [openScreen]);
-  const paintHome = useCallback((raster: Raster) => game.scene.home(raster, time), [game, time]);
+  const paintHome = useCallback((raster: Raster) => game.scene.home(raster, time, season), [game, time, season]);
   const dug = look !== null && look.mode !== "lite";
   const grounded = Platform.OS === "web" && dug;
   const nameOf = (id: string) => hosts.find((each) => each.serverId === id)?.label ?? (id === host.id ? host.label : id);
   // Two places always stand side by side; on a phone they are drawn smaller for it.
   const scale = scaleFor(plotWidth(2), width - EDGE * 2, LARGEST);
   const per = Math.max(2, Math.floor(((width - EDGE * 2) / scale + PLOT.gap) / (PLOT.width + PLOT.gap)));
-  const land = dug && [{ borderColor: look.palette.wood, backgroundColor: game.earth[time] }, grounded && tiled(game, "earth", time, scale)];
+  const land = dug && [{ borderColor: look.palette.wood, backgroundColor: game.earth[time] }, grounded && tiled(game, "earth", time, season, scale)];
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, { padding: layout.compact ? 12 : 24 }, grounded && tiled(game, "ground", time, scale)]}>
+      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, { padding: layout.compact ? 12 : 24 }, grounded && tiled(game, "ground", time, season, scale)]}>
         <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)} />
         {width > 0 && <View style={[styles.regions, { width: plotWidth(per) * scale + EDGE * 2 }]}>
           <View style={styles.top}>
@@ -130,7 +131,7 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
                           facts={factsOf(id).workspaces.get(place.id)} errands={errands.get(placeKey(place.hostId, place.id))}
                           scale={scale} now={now} time={time} ink={ink} t={t} scene={game.scene} onOpen={away.has(id) ? null : open} onPacked={leaving ? packed : null} />
                       ))}
-                      {free > 0 && dug && <Free seed={seedOf(lots[0]!.spot.place.id)} span={free} rows={rows} scale={scale} time={time} scene={game.scene} />}
+                      {free > 0 && dug && <Free seed={seedOf(lots[0]!.spot.place.id)} span={free} rows={rows} scale={scale} time={time} season={season} scene={game.scene} />}
                     </View>
                   ))}
                 </View>
@@ -212,8 +213,8 @@ function Road({ scene, time, scale, top }: { scene: Scene; time: Time; scale: nu
   return <View style={[styles.road, { top, left: -(PLOT.gap + LINK.width) / 2 * scale }]}><Picture width={LINK.width} height={LINK.height} scale={scale} moves={false} paint={paint} /></View>;
 }
 
-function Free({ seed, span, rows, scale, scene, time }: { seed: number; span: number; rows: number; scale: number; scene: Scene; time: Time }) {
-  const paint = useCallback((raster: Raster) => scene.free(raster, seed, time), [scene, seed, time]);
+function Free({ seed, span, rows, scale, scene, time, season }: { seed: number; span: number; rows: number; scale: number; scene: Scene; time: Time; season: Season }) {
+  const paint = useCallback((raster: Raster) => scene.free(raster, seed, time, season), [scene, seed, time, season]);
   return <Picture width={plotWidth(span)} height={plotHeight(rows)} scale={scale} moves={false} paint={paint} />;
 }
 

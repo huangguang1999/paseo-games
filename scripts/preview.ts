@@ -194,7 +194,7 @@ function paintExample(feature: Feature, example: Example, time: Time): Raster {
   fill(tile, "#2f1a12");
   text(tile, `${feature.name} ${example.name}`.toUpperCase(), 1, 1);
   const ground = createRaster(GROUND_TILE, GROUND_TILE);
-  farmScene.ground(ground, time);
+  farmScene.ground(ground, time, "summer");
   const groundAt = (x: number, y: number) => {
     const at = ((y % GROUND_TILE) * GROUND_TILE + (x % GROUND_TILE)) * 4;
     return ground.data.subarray(at, at + 4) as unknown as readonly [number, number, number, number];
@@ -206,7 +206,7 @@ function paintExample(feature: Feature, example: Example, time: Time): Raster {
     farmScene.plot(plot, example.place!, tick, time, false);
     blit(tile, plot, 0, 8, groundAt);
     const strip = createRaster(STRIP.width, STRIP.height);
-    farmScene.strip(strip, example.place!, tick, time);
+    farmScene.strip(strip, example.place!, tick, time, "summer");
     blit(tile, strip, 0, 91, flat);
     return tile;
   }
@@ -243,7 +243,7 @@ function fullSheet(time: Time): Raster {
 mkdirSync(OUT, { recursive: true });
 for (const time of ["day", "night"] as const) {
   const backdrop = createRaster(BACKDROP.width, BACKDROP.height);
-  farmScene.backdrop(backdrop, time);
+  farmScene.backdrop(backdrop, time, "summer");
   writeFileSync(`${OUT}/backdrop-${time}.png`, png(magnify(backdrop, 2)));
   writeFileSync(`${OUT}/preview-${time}.png`, png(magnify(fullSheet(time))));
   for (const feature of FEATURES) writeFileSync(`${OUT}/${feature.name}-${time}.png`, png(magnify(featureSheet(feature, time, 2))));
