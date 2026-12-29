@@ -62,7 +62,7 @@ function packer() {
       flush();
       symbol(END);
       if (holding > 0) put(0, 8 - holding);
-      return [...out, ...word(high * 65536 + low)];
+      return out.concat(word(high * 65536 + low));
     },
   };
 }
@@ -77,35 +77,45 @@ const CHECKS = Array.from({ length: 256 }, (_, at) => {
 
 function chunk(name: string, content: readonly number[]): readonly number[] {
   const body = [...name].map((letter) => letter.charCodeAt(0)).concat(content);
-  let check = -1;
-  for (const byte of body) check = CHECKS[(check ^ byte) & 255]! ^ (check >>> 8);
-  return [...word(content.length), ...body, ...word(~check)];
+  return word(content.length).concat(body, word(~body.reduce((check, byte) => CHECKS[(check ^ byte) & 255]! ^ (check >>> 8), -1)));
 }
 
 const FROM_LEFT = 1;
 const FROM_ABOVE = 2;
+/** So many colours fit; any more would all show as the last one. */
+export const MOST_COLORS = 256;
 
 /** Every dot becomes a square of `times` by `times`. Dots are written as the change from their neighbour, so the squares are zeros. */
 export function pngUri({ width, height, data }: Pick<Raster, "width" | "height" | "data">, times: number): string {
   const pack = packer();
-  const line = width * 4;
   const dots = new Uint32Array(data.buffer);
+  const numbers = new Map<number, number>();
   for (let row = 0; row < height; row += 1) {
-    const start = row * line;
     pack.byte(FROM_LEFT);
-    for (let at = start; at < start + line; at += 4) {
-      if (at > start && dots[at / 4] === dots[at / 4 - 1]) {
-        pack.skip(times * 4);
+    let [last, before, same] = [-1, 0, 0];
+    for (let at = row * width; at < (row + 1) * width; at += 1) {
+      const dot = dots[at]!;
+      if (dot === last) {
+        same += times;
         continue;
       }
-      for (let part = at; part < at + 4; part += 1) pack.byte((data[part]! - (at === start ? 0 : data[part - 4]!)) & 255);
-      pack.skip((times - 1) * 4);
+      let number = numbers.get(dot);
+      if (number === undefined) numbers.set(dot, number = Math.min(numbers.size, MOST_COLORS - 1));
+      pack.skip(same);
+      pack.byte((number - before) & 255);
+      [last, before, same] = [dot, number, times - 1];
     }
+    pack.skip(same);
     for (let copy = 1; copy < times; copy += 1) {
       pack.byte(FROM_ABOVE);
-      pack.skip(line * times);
+      pack.skip(width * times);
     }
   }
-  const header = [...word(width * times), ...word(height * times), 8, 6, 0, 0, 0];
-  return `data:image/png;base64,${base64Of([137, 80, 78, 71, 13, 10, 26, 10, ...chunk("IHDR", header), ...chunk("IDAT", pack.end()), ...chunk("IEND", [])])}`;
+  const colors = [...numbers.keys()].slice(0, MOST_COLORS);
+  const file = [137, 80, 78, 71, 13, 10, 26, 10].concat(
+    chunk("IHDR", [...word(width * times), ...word(height * times), 8, 3, 0, 0, 0]),
+    chunk("PLTE", colors.flatMap((color) => [color & 255, (color >> 8) & 255, (color >> 16) & 255])), chunk("tRNS", colors.map((color) => color >>> 24)),
+    chunk("IDAT", pack.end()), chunk("IEND", []),
+  );
+  return `data:image/png;base64,${base64Of(file)}`;
 }

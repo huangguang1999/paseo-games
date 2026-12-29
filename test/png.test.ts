@@ -16,18 +16,18 @@ function readPng(uri: string) {
     chunks.set(file.toString("latin1", at + 4, at + 8), file.subarray(at + 8, end));
     at = end + 4;
   }
-  expect([...chunks.keys()]).toEqual(["IHDR", "IDAT", "IEND"]);
+  expect([...chunks.keys()]).toEqual(["IHDR", "PLTE", "tRNS", "IDAT", "IEND"]);
+  const [colors, clear] = [chunks.get("PLTE")!, chunks.get("tRNS")!];
   const [width, height] = [chunks.get("IHDR")!.readUInt32BE(0), chunks.get("IHDR")!.readUInt32BE(4)];
-  const line = width * 4;
   const lines = inflateSync(chunks.get("IDAT")!);
-  expect(lines.length).toBe(height * (line + 1));
-  const pixels = new Uint8Array(height * line);
-  for (let row = 0; row < height; row += 1) {
-    const filter = lines[row * (line + 1)];
-    for (let at = 0; at < line; at += 1) {
-      const before = filter === 1 ? (at < 4 ? 0 : pixels[row * line + at - 4]!) : pixels[(row - 1) * line + at]!;
-      pixels[row * line + at] = lines[row * (line + 1) + 1 + at]! + before;
-    }
+  expect(lines.length).toBe(height * (width + 1));
+  const numbers = new Uint8Array(height * width);
+  const pixels = new Uint8Array(height * width * 4);
+  for (let row = 0; row < height; row += 1) for (let at = 0; at < width; at += 1) {
+    const here = row * width + at;
+    const before = lines[row * (width + 1)] === 1 ? (at === 0 ? 0 : numbers[here - 1]!) : numbers[here - width]!;
+    numbers[here] = lines[here + row + 1]! + before;
+    pixels.set([...colors.subarray(numbers[here]! * 3, numbers[here]! * 3 + 3), clear[numbers[here]!]!], here * 4);
   }
   return { width, height, pixels, size: file.length };
 }
@@ -64,6 +64,6 @@ describe("pictures for phones", () => {
     scene.plot(raster, place, 7, "night", "summer", false);
     const png = readPng(pngUri(raster, 5));
     expect(Buffer.compare(png.pixels, enlarged(raster, 5))).toBe(0);
-    expect(png.size).toBeLessThan(48 * 1024);
+    expect(png.size).toBeLessThan(8 * 1024);
   });
 });
