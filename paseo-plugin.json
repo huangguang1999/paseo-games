@@ -6,6 +6,7 @@
   "media": [
     "assets/screenshots/map.png",
     "assets/screenshots/chat.png",
+    "assets/screenshots/hall.png",
     "assets/screenshots/new-workspace.png",
     "assets/screenshots/night.png",
     "assets/screenshots/lite.png"
@@ -20,6 +21,7 @@
       "media": [
         "assets/screenshots/map.zh-CN.png",
         "assets/screenshots/chat.zh-CN.png",
+        "assets/screenshots/hall.zh-CN.png",
         "assets/screenshots/new-workspace.zh-CN.png",
         "assets/screenshots/night.zh-CN.png",
         "assets/screenshots/lite.zh-CN.png"
