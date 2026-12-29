@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
-import { useWorkspace, useWorkspaces, type WorkspaceRef } from "@getpaseo/plugin/client";
+import { useTranslation, useWorkspace, useWorkspaces, type WorkspaceRef } from "@getpaseo/plugin/client";
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import type { Lane, Look } from "../game";
 import { useGame, useLook } from "../look-store";
@@ -13,7 +13,7 @@ import { useFacts } from "../world/facts";
 import { oneLine, readLastReply, replyLine } from "../world/last-reply";
 import { stuck, works } from "../world/place";
 import { borrowApi, useHands, useMinute } from "../world/use-world";
-import { asksReader, errandsByPlace, longestWaitFirst, placeKey, placeOf, workspaceOfPath, type Hand } from "../world/workspaces";
+import { asksReader, awaitedAt, errandsByPlace, longestWaitFirst, placeKey, placeOf, workspaceOfPath, type Hand } from "../world/workspaces";
 
 /**
  * Feeds the strip beside a workspace's tabs (`web/strip.ts`). Draws
@@ -73,7 +73,8 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   const now = useMinute();
   const season = useSeason();
   const t = useText();
-  const { scene } = useGame();
+  const { scene, words: gameWords } = useGame();
+  const { t: name } = useTranslation(gameWords);
   const hands = useHands();
   const pictured = look.mode !== "lite";
   const reader = useSyncExternalStore(keptReader.subscribe, keptReader.read, keptReader.read) === "on";
@@ -123,8 +124,9 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
       key: here.key, scene, place, time: look.time, season, pictured, reader, words,
       call: url ? { text, url, stuck: false } : miner && trouble ? { text: trouble, url: urlOf("agent", here.hostId, miner.id), stuck: true } : null,
       hands: mine.map((hand) => ({ id: hand.id, title: hand.title, url: urlOf("agent", hand.hostId, hand.id) })),
+      awaited: awaitedAt(place, mine), pastime: { start: name("pastime"), press: name("press"), stop: t("stopPastime") },
     });
-  }, [scene, place, look, season, pictured, reader, text, url, mine, here, miner, trouble, words]);
+  }, [scene, place, look, season, pictured, reader, text, url, mine, here, miner, trouble, words, name, t]);
   return null;
 }
 

@@ -3,17 +3,19 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, plotHeight, plotWidth, POT, STRIP, WALK_STEPS, type Pot, type Season, type Time } from "../client/core/game";
+import { BACKDROP, floorHeight, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, plotHeight, plotWidth, POT, STRIP, WALK_STEPS, type Pot, type Season, type Time } from "../client/core/game";
 import { createRaster, type Raster } from "../client/core/picture/raster";
+import { floorsOf } from "../client/core/world/hall";
 import type { Place } from "../client/core/world/place";
 import { farmScene } from "../client/games/farm/scene";
+import type { Archived } from "../shared/archive";
 import { aPlace, aWorker, plotRaster } from "../test/helpers";
 
 const OUT = "preview";
 const SCALE = 6;
 const TILE = { width: 216, height: 128 } as const;
 
-type Kind = "both" | "link" | "pack" | "pot" | "news";
+type Kind = "both" | "link" | "pack" | "pot" | "news" | "pond" | "hall";
 interface Example {
   name: string;
   place?: Place;
@@ -21,6 +23,10 @@ interface Example {
   step?: number;
   pot?: Pot;
   lit?: boolean;
+  /** Seconds of fishing, with a press whenever a fish bites or never. */
+  fished?: { seconds: number; pulls: boolean };
+  /** The sizes of the projects on one floor. */
+  projects?: readonly number[];
 }
 interface Feature { name: string; kind: Kind; examples: readonly Example[] }
 
@@ -112,6 +118,13 @@ const FEATURES: readonly Feature[] = [
   { name: "news", kind: "news", examples: [
     { name: "DARK 0", lit: false, tick: 0 }, { name: "DARK 1", lit: false, tick: 1 },
     { name: "LIT 0", lit: true, tick: 0 }, { name: "LIT 1", lit: true, tick: 1 },
+  ] },
+  { name: "pond", kind: "pond", examples: [
+    ...[0.1, 2.7, 3.5, 3.9].map((seconds) => ({ name: `IDLE ${seconds * 10}`, fished: { seconds, pulls: false } })),
+    ...[3.3, 3.6, 3.9, 60].map((seconds) => ({ name: `PULLS ${seconds * 10}`, fished: { seconds, pulls: true } })),
+  ] },
+  { name: "hall", kind: "hall", examples: [
+    { name: "ONE PROJECT", projects: [20] }, { name: "SMALL ONES", projects: [3, 1] },
   ] },
 ];
 
@@ -217,6 +230,29 @@ function paintExample(feature: Feature, example: Example, time: Time): Raster {
     const strip = createRaster(STRIP.width, STRIP.height);
     farmScene.strip(strip, example.place!, tick, time, "summer", WALK_STEPS);
     blit(tile, strip, 0, 91, flat);
+    return tile;
+  }
+  if (feature.kind === "pond") {
+    const strip = createRaster(STRIP.width, STRIP.height);
+    const [pastime, alert] = [farmScene.pastime(4), rgb("#fffaf0").slice(0, 3).join()];
+    for (let at = 0; at < example.fished!.seconds; at += 1 / 30) {
+      const bites = [7, 8].some((y) => strip.data.slice((y * STRIP.width + 126) * 4, (y * STRIP.width + 126) * 4 + 3).join() === alert);
+      pastime.step(1 / 30, example.fished!.pulls && bites);
+      pastime.paint(strip, "day", "summer");
+    }
+    pastime.paint(strip, time, "summer");
+    blit(tile, strip, 0, 40, flat);
+    return tile;
+  }
+  if (feature.kind === "hall") {
+    let made = 0;
+    const cases = example.projects!.map((count, project) => Array.from({ length: count }, (_, at): Archived => ({
+      id: `${project}-${at}`, name: "", projectId: String(project), project: "", archivedAt: "", agents: Array.from({ length: at % 7 === 5 ? 0 : at % 5 === 3 ? 4 : 1 }, () => `kept-${made += 1}`),
+    })));
+    const [floor] = floorsOf(cases.flat(), TILE.width);
+    const hall = createRaster(TILE.width, floorHeight(floor!.shelves));
+    farmScene.hall(hall, floor!.cases, time, "summer");
+    blit(tile, hall, 0, 8);
     return tile;
   }
   const size = feature.kind === "link" ? LINK : feature.kind === "pot" ? POT : NEWS;

@@ -25,6 +25,11 @@ export function lasted(since: string | null, now: number, t: T): string {
   return t("lasted.days", { n: Math.floor(minutes / (60 * 24)) });
 }
 
+/** How long ago something was archived. */
+export function archivedText(at: string, now: number, t: T): string {
+  return now - Date.parse(at) < MINUTE ? t("archivedNow") : t("archivedAgo", { time: lasted(at, now, t) });
+}
+
 /** What an archive would lose. The losses Paseo names by code are worded here; a plugin's own and unknown ones stay as they came. */
 export function lossText({ message, code, params = {}, plugin }: PaseoArchiveWarning, t: T): string {
   if (plugin) return `${plugin.name}: ${message}`;

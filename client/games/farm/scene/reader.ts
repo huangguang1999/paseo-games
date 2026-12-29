@@ -1,4 +1,4 @@
-import { STRIP, WALK_STEPS } from "../../../core/game";
+import { STRIP, WALK_STEPS, type Stretch } from "../../../core/game";
 import type { Raster } from "../../../core/picture/raster";
 import type { Place } from "../../../core/world/place";
 import { person } from "./people";
@@ -11,6 +11,11 @@ const [BEFORE, BEHIND] = [STRIP.width - WALK_STEPS * PACE, 189];
 function spotOf({ errands, heartbeats, setup }: Place): number | null {
   if (errands.out + errands.home === 0) return BEFORE;
   return heartbeats > 0 || setup ? null : BEHIND;
+}
+
+export function readerAt(plot: Place): Stretch | null {
+  const x = spotOf(plot);
+  return x === null ? null : { x: x - 1, width: 12 };
 }
 
 /** The reader, who comes in from the right past the plants, and then stands still. */

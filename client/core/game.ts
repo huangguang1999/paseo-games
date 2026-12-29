@@ -62,9 +62,17 @@ export type GameWords = {
   readonly ledger: string;
   /** What brings the results of scheduled tasks. */
   readonly news: string;
+  /** Where what was archived is kept. */
+  readonly hall: string;
   readonly openMap: string;
   readonly openDesk: string;
   readonly openLedger: string;
+  readonly openHall: string;
+  /** What agents can leave behind, by the names `Scene.prize` answers with. */
+  readonly prizes: Readonly<Record<string, string>>;
+  /** What the reader's figure does while the agents work, and the one move it takes. */
+  readonly pastime: string;
+  readonly press: string;
 };
 
 /** Picture sizes, in picture pixels. The core lays out the pages, so every game draws at these. */
@@ -105,6 +113,28 @@ export const WALK_STEPS = 43;
 /** How many pictures it takes to pack a place away. */
 export const PACK_STEPS = 6;
 
+/**
+ * The hall of archived places. On each floor stand cabinets, one or more to a project, and on their shelves
+ * a cell for each place. A cabinet has a frame round its shelves, a sign above it and the floor below.
+ */
+export const HALL = { cell: 22, shelf: 29, side: 4, top: 3, bottom: 2, head: 15, foot: 12 } as const;
+export function cabinetWidth(columns: number): number {
+  return columns * HALL.cell + HALL.side * 2;
+}
+export function cabinetHeight(shelves: number): number {
+  return HALL.top + shelves * HALL.shelf + HALL.bottom;
+}
+export function floorHeight(shelves: number): number {
+  return HALL.head + cabinetHeight(shelves) + HALL.foot;
+}
+export interface Cabinet {
+  x: number;
+  columns: number;
+  shelves: number;
+  /** The agents of each place in it, from the left and shelf by shelf. */
+  cells: ReadonlyArray<readonly string[]>;
+}
+
 /** A scheduled task. */
 export interface Pot {
   seed: number;
@@ -118,6 +148,16 @@ export interface Pot {
 export const PORTRAIT = { width: 14, height: 14 } as const;
 /** A stretch of the strip that tells of an agent and opens it: the agent itself, or something of its own. */
 export interface Lane { id: string; of: "worker" | "machines" | "tasks" | "queued"; x: number; width: number }
+export interface Stretch { x: number; width: number }
+
+/** What the reader's figure does to pass the time, in the strip and in place of the workspace. It takes one move: a press at the right moment. */
+export interface Pastime {
+  /** Where the figure is meanwhile. */
+  readonly figure: Stretch;
+  /** Goes on for some seconds; `pressed` if the reader has pressed in them. */
+  step(seconds: number, pressed: boolean): void;
+  paint(raster: Raster, time: Time, season: Season): void;
+}
 
 export interface Scene {
   /** The picture behind the page, on every pixel. */
@@ -137,6 +177,10 @@ export interface Scene {
    * on the way in, or null for a reader who wants no figure of their own. No agent may be taken for them.
    */
   strip(raster: Raster, place: Place, tick: number, time: Time, season: Season, walked: number | null): void;
+  /** Where the reader stands in it; null where there is no room for them. */
+  figure(place: Place): Stretch | null;
+  /** Begins a pastime. All luck in it comes from the seed. */
+  pastime(seed: number): Pastime;
   /** Where each agent is in that picture; with too many, whoever matters most. */
   lanes(place: Place): readonly Lane[];
   portrait(raster: Raster, worker: Worker, time: Time): void;
@@ -144,6 +188,10 @@ export interface Scene {
   link(raster: Raster, time: Time): void;
   /** A place just archived, being packed away; `step` runs from 0 to `PACK_STEPS - 1`, where only what it is packed in is left. */
   pack(raster: Raster, place: Place, step: number, time: Time, season: Season): void;
+  /** One floor of the hall, on every pixel, as wide as the page; its cabinets stand on the floor. */
+  hall(raster: Raster, cabinets: readonly Cabinet[], time: Time, season: Season): void;
+  /** Which of `words.prizes` stands in the hall for a place with these agents; null for one that had none. */
+  prize(agents: readonly string[]): string | null;
   pot(raster: Raster, pot: Pot, tick: number, time: Time): void;
   /** What brings the results of last night's scheduled tasks; lit until the reader has looked. */
   news(raster: Raster, lit: boolean, tick: number, time: Time): void;

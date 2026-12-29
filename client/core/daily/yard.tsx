@@ -18,8 +18,8 @@ import { useDailyText, type DailyText } from "./words";
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-/** Above the map: a pot for each scheduled task of this host, the news of their last runs, and the way to each day's ledger. */
-export function Yard({ ink, time, compact, onOpen, onLedger }: { ink: Ink; time: Time; compact: boolean; onOpen: ((workspaceId: string) => void) | null; onLedger(): void }) {
+/** Above the map: a pot for each scheduled task of this host, the news of their last runs, and the ways to each day's ledger and to the hall. */
+export function Yard({ ink, time, compact, onOpen, onLedger, onHall }: { ink: Ink; time: Time; compact: boolean; onOpen: ((workspaceId: string) => void) | null; onLedger(): void; onHall(): void }) {
   const { scene, words } = useGame();
   const { t: name } = useTranslation(words);
   const t = useDailyText();
@@ -35,13 +35,15 @@ export function Yard({ ink, time, compact, onOpen, onLedger }: { ink: Ink; time:
       <Picture width={NEWS.width} height={NEWS.height} scale={2} moves={lit} first paint={paint} />
     </Pressable>
   );
-  const ledger = <PlateButton ink={ink} label={name("ledger")} onPress={onLedger} />;
   return (
     <View style={styles.yard}>
       <View style={styles.row}>
         {television}
         {!compact && pots}
-        {ledger}
+        <View style={styles.ways}>
+          <PlateButton ink={ink} label={name("ledger")} onPress={onLedger} />
+          <PlateButton ink={ink} label={name("hall")} onPress={onHall} />
+        </View>
       </View>
       {compact && pots.length > 0 && <View style={styles.pairs}>{pots}</View>}
       {news.open && news.runs && (
@@ -104,6 +106,7 @@ function Run({ run, ink, onOpen }: { run: DailyRun; ink: Ink; onOpen: ((workspac
 const styles = StyleSheet.create({
   yard: { gap: 12 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 16 },
+  ways: { flexDirection: "row", gap: 8 },
   pairs: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 },
   pot: { width: 128, alignItems: "center", gap: 2 },
   half: { width: "48.5%" },

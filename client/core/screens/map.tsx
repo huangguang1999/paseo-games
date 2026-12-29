@@ -1,18 +1,19 @@
 import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { useHosts, useWorkspace, useWorkspaces, type PluginHostSummary, type PluginScreenProps, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
-import { GROUND_TILE, HOME, LINK, PACK_STEPS, PLOT, plotHeight, plotWidth, type Game, type Scene, type Season, type Time } from "../game";
+import { HOME, LINK, PACK_STEPS, PLOT, plotHeight, plotWidth, type Scene, type Season, type Time } from "../game";
 import { LEDGER_SCREEN, Yard } from "../daily";
+import { HALL_SCREEN } from "./hall";
 import { useGame } from "../look-store";
 import { seedOf } from "../picture/dice";
 import { Picture, PlayedOnce, scaleFor } from "../picture/picture";
 import type { Raster } from "../picture/raster";
 import { lasted, useText, type T } from "../strings";
 import { Plate, StateIcon, useInk, useLookUnder, useSeason, Words, type Ink } from "../ui";
-import { pictureUrl } from "../web/clock";
 import { setOut } from "../web/device";
+import { tiled } from "../web/ground";
 import { useDoings } from "../world/activity";
 import { giveUp, holdLeaving, landsOf, linesOf, notePacked, settle, takePacked, type Estate } from "../world/estates";
 import { useFacts, type WorkspaceFacts } from "../world/facts";
@@ -30,19 +31,6 @@ const STARTED = {
   groupBy: (workspace: PluginWorkspaceSnapshot) => workspace.parentWorkspace!.key,
 };
 const NOBODY: readonly Hand[] = [];
-
-const tiles = new Map<string, ViewStyle>();
-/** A game's ground, repeated: the grass under the whole page, or the earth of a land. */
-function tiled(game: Game, ground: "ground" | "earth", time: Time, season: Season, scale: number): ViewStyle {
-  const key = `${game.id} ${ground} ${time} ${season} ${scale}`;
-  let style = tiles.get(key);
-  if (!style) {
-    const url = pictureUrl(GROUND_TILE, (raster) => game.scene[ground](raster, time, season));
-    style = { backgroundImage: `url(${url})`, backgroundSize: `${GROUND_TILE * scale}px ${GROUND_TILE * scale}px` } as ViewStyle;
-    tiles.set(key, style);
-  }
-  return style;
-}
 
 /** The projects as they stand on the map, and how to say that a leaving place is packed. */
 function useEstates(hosts: readonly PluginHostSummary[]): readonly [readonly Estate[], (key: string) => void] {
@@ -100,6 +88,7 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
   }, [openWorkspace]);
   const openOwn = useCallback((workspaceId: string) => openWorkspace?.({ workspaceId, serverId: host.id }), [openWorkspace, host.id]);
   const openLedger = useCallback(() => openScreen({ screenId: LEDGER_SCREEN }), [openScreen]);
+  const openHall = useCallback(() => openScreen({ screenId: HALL_SCREEN }), [openScreen]);
   const paintHome = useCallback((raster: Raster) => game.scene.home(raster, time, season), [game, time, season]);
   const dug = look !== null && look.mode !== "lite";
   const grounded = Platform.OS === "web" && dug;
@@ -116,7 +105,7 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
         {width > 0 && <View style={[styles.regions, { width: plotWidth(per) * scale + EDGE * 2 }]}>
           <View style={styles.top}>
             {dug && per > 2 && <Picture width={HOME.width} height={HOME.height} scale={2} moves={false} paint={paintHome} />}
-            <View style={styles.yard}><Yard ink={ink} time={time} compact={per === 2} onOpen={openWorkspace ? openOwn : null} onLedger={openLedger} /></View>
+            <View style={styles.yard}><Yard ink={ink} time={time} compact={per === 2} onOpen={openWorkspace ? openOwn : null} onLedger={openLedger} onHall={openHall} /></View>
           </View>
           {regions.map(([id, lands]) => (
             <View key={id} style={styles.region}>

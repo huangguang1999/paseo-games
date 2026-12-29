@@ -14,7 +14,9 @@ let step = TICKS.standard;
 let timer: ReturnType<typeof setInterval> | null = null;
 const players = new Set<() => void>();
 
-const stillPage = () => document.visibilityState === "hidden" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The reader asks for less motion. */
+export const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const stillPage = () => document.visibilityState === "hidden" || calm();
 
 function wind(): void {
   const run = step > 0 && players.size > 0 && !stillPage();
@@ -93,6 +95,23 @@ export function playOnce(canvas: HTMLCanvasElement, paint: Paint, steps: number,
   };
   play(0);
   return () => clearTimeout(next);
+}
+
+const LIVE_MS = 33;
+/** After a longer gap the picture goes on from where it was, as if no time had passed. */
+const LONGEST_MS = 100;
+
+/** Plays what the reader takes part in, faster than any scene, and only while they can see it. `paint` learns how many seconds have passed. Returns its cleanup. */
+export function playLive(canvas: HTMLCanvasElement, paint: Paint): () => void {
+  const paintAfter = brush(canvas, paint);
+  if (!paintAfter) return () => {};
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    if (document.visibilityState !== "hidden") paintAfter(Math.min(LONGEST_MS, now - last) / 1000);
+    last = now;
+  }, LIVE_MS);
+  return () => clearInterval(timer);
 }
 
 /** Enlarged so a scaled screen keeps its pixels square. */

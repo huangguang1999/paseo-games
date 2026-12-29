@@ -32,13 +32,13 @@ function aRun(fields: Partial<ScheduleRun> = {}): ScheduleRun {
 }
 
 type Connect = NonNullable<Parameters<typeof readSchedules>[0]>;
-const connect = (daemon: HostDaemon): Connect => async (work) => work(daemon);
+const connect = (daemon: Partial<HostDaemon>): Connect => async (work) => work(daemon as HostDaemon);
 const heartbeat = { type: "agent", agentId: "00000000-0000-4000-8000-000000000001" } as const;
 
 describe("scheduled tasks", () => {
   it("keeps only new-agent schedules and exposes no prompt", async () => {
     const first = aSchedule("task", { name: null, prompt: `${"a".repeat(61)}\nprivate second line` });
-    const daemon: HostDaemon = {
+    const daemon: Partial<HostDaemon> = {
       clearAgentAttention: async () => {},
       scheduleList: async () => ({ schedules: [first, aSchedule("heartbeat", { target: heartbeat })] }),
       scheduleLogs: async () => ({ runs: [] }),
@@ -63,7 +63,7 @@ describe("scheduled tasks", () => {
       aRun({ id: "old", endedAt: "2026-12-27T23:59:59.000Z" }),
       aRun({ id: "running", status: "running", endedAt: null }),
     ] }));
-    const daemon: HostDaemon = {
+    const daemon: Partial<HostDaemon> = {
       clearAgentAttention: async () => {},
       scheduleList: async () => ({ schedules: [aSchedule("task", { name: null, prompt: "Nightly" }), aSchedule("heartbeat", { target: heartbeat })] }),
       scheduleLogs: async ({ id }) => scheduleLogs(id),
@@ -77,7 +77,7 @@ describe("scheduled tasks", () => {
     const runs = Array.from({ length: 55 }, (_, index) => aRun({
       id: `run-${index}`, endedAt: new Date(Date.parse("2026-12-28T00:00:00.000Z") + (index + 1) * 60_000).toISOString(),
     }));
-    const daemon: HostDaemon = {
+    const daemon: Partial<HostDaemon> = {
       clearAgentAttention: async () => {}, scheduleList: async () => ({ schedules: [aSchedule("task")] }), scheduleLogs: async () => ({ runs }),
     };
     const result = await readRuns("2026-12-28T00:00:00.000Z", connect(daemon));

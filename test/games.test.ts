@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLANT, plotHeight, plotWidth, POT, STRIP, WALK_STEPS, lookOf, themeOf, wornFor, type AnyIconName, type Game, type Look, type Time } from "../client/core/game";
+import { BACKDROP, cabinetWidth, floorHeight, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLANT, plotHeight, plotWidth, POT, STRIP, WALK_STEPS, lookOf, themeOf, wornFor, type AnyIconName, type Game, type Look, type Time } from "../client/core/game";
 import { createRaster } from "../client/core/picture/raster";
 import { ICON_PALETTE } from "../client/core/skin/icon-art";
+import { dice } from "../client/core/picture/dice";
 import type { Place, PlaceState, Stage } from "../client/core/world/place";
 import { GAMES } from "../client/games";
 import { aPlace, aWorker, contrast, plotRaster } from "./helpers";
@@ -138,6 +139,51 @@ describe.each(games)("%s", (_id, game: Game) => {
     expect(new Set(way.slice(1)).size).toBeGreaterThan(WALK_STEPS / 2);
     expect(way.at(-1)).not.toBe(strip(null));
     expect(strip(WALK_STEPS, 17)).toBe(way.at(-1));
+  });
+
+  it("says where the reader stands, before nothing that belongs to an agent", () => {
+    const full = { workers: [...crew, aWorker("z", { machines: 2, queued: 1, tasks: { done: 1, total: 3 } })] };
+    for (const fields of [{}, full, { ...full, errands: { out: 1, home: 1 } }, { heartbeats: 1, errands: { out: 0, home: 1 } }]) {
+      const at = aPlace(fields);
+      const strip = (walked: number | null) => painted(STRIP, (raster) => game.scene.strip(raster, at, 0, "day", "summer", walked));
+      const [without, figure] = [strip(null), game.scene.figure(at)];
+      const columns = new Set([...strip(WALK_STEPS)].flatMap((value, byte) => (value === without[byte] ? [] : [Math.floor(byte / 4) % STRIP.width])));
+      if (figure === null) expect(columns.size).toBe(0);
+      else expect([Math.min(...columns), Math.max(...columns)]).toEqual([figure.x, figure.x + figure.width - 1]);
+      for (const lane of game.scene.lanes(at)) if (figure) expect(lane.x >= figure.x + figure.width || lane.x + lane.width <= figure.x, lane.of).toBe(true);
+    }
+  });
+
+  it("offers a pastime that goes by its seed and the reader's presses alone", () => {
+    /** Plays for some minutes, thirty steps a second, and presses when told to. */
+    const played = (seed: number, presses: (step: number) => boolean) => {
+      const pastime = game.scene.pastime(seed);
+      const raster = createRaster(STRIP.width, STRIP.height);
+      return Array.from({ length: 3000 }, (_, step) => {
+        pastime.step(1 / 30, presses(step));
+        if (step % 10 > 0) return "";
+        pastime.paint(raster, "day", "summer");
+        return print(raster.data);
+      }).join();
+    };
+    const luck = dice(3);
+    const some = Array.from({ length: 3000 }, () => luck(20) === 0);
+    expect(played(1, (step) => some[step]!)).toBe(played(1, (step) => some[step]!));
+    expect(played(1, (step) => some[step]!)).not.toBe(played(1, () => false));
+    expect(played(1, () => false)).not.toBe(played(2, () => false));
+    const { x, width } = game.scene.pastime(1).figure;
+    expect([x >= 0, x + width <= STRIP.width]).toEqual([true, true]);
+  });
+
+  it("keeps an archived place in the hall by what its agents were, and has a word for each", () => {
+    const ids = Array.from({ length: 400 }, (_, at) => `agent-${at}`);
+    for (const id of ids) expect(game.words.resources.en.prizes).toHaveProperty(game.scene.prize([id])!);
+    expect(game.scene.prize([])).toBeNull();
+    const hall = (cells: ReadonlyArray<readonly string[]>, time: Time = "day") => painted({ width: cabinetWidth(3) + 60, height: floorHeight(2) }, (raster) => game.scene.hall(raster, [{ x: 4, columns: 3, shelves: 2, cells }], time, "summer"));
+    const one = hall([["agent-1"], [], ["agent-2"], ["agent-3"]]);
+    expect(one.every((value, at) => at % 4 !== 3 || value === 255)).toBe(true);
+    const seen = [one, hall([["agent-1"], [], ["agent-2"]]), hall([["agent-1"], [], ["agent-2"], ["agent-3", "agent-3"]]), hall([["agent-1"], [], ["agent-2"], ["agent-3"]], "night")].map(print);
+    expect(new Set(seen).size).toBe(seen.length);
   });
 
   it("gives what a worker left running a stretch of its own, which opens that worker", () => {

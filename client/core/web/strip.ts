@@ -1,11 +1,12 @@
 import { openExternalUrl } from "@getpaseo/plugin/client";
-import { STRIP, STRIP_LOW_END, STRIP_SCALE, WALK_STEPS, type Lane, type Scene, type Season, type Time } from "../game";
-import { FIRST_TICK, playOnce, playPicture, stands } from "./clock";
+import { STRIP, STRIP_LOW_END, STRIP_SCALE, WALK_STEPS, type Lane, type Pastime, type Scene, type Season, type Stretch, type Time } from "../game";
+import { calm, FIRST_TICK, playLive, playOnce, playPicture, stands } from "./clock";
 import { arrivedAt } from "./device";
 import { createSpeech } from "./speech";
 import { LONGEST_CALL, ROW_ANIMATION } from "../skin/skin-css";
 import type { Raster } from "../picture/raster";
 import type { Place } from "../world/place";
+import { callsReader, type Awaited } from "../world/workspaces";
 
 /**
  * The strip: a picture of the workspace in front on the free end of its tab
@@ -31,6 +32,9 @@ export interface StripInfo {
   hands: ReadonlyArray<{ id: string; title: string; url: string }>;
   /** What a stretch of the picture says to the pointer. */
   words(lane: Lane): Promise<string | null>;
+  awaited: Awaited;
+  /** What the reader's figure does when clicked, the one move that takes, and how it ends. */
+  pastime: { start: string; press: string; stop: string };
 }
 
 const ROW = '[data-testid="workspace-tabs-row"]';
@@ -88,17 +92,34 @@ export function startStrip(): () => void {
   const people = document.createElement("div");
   const call = document.createElement("button");
   call.type = "button";
-  root.append(call, canvas, people);
+  // The reader's own: their figure begins and ends a pastime, and meanwhile the whole picture is one button.
+  const own = document.createElement("div");
+  const [figure, press] = [document.createElement("button"), document.createElement("button")];
+  figure.type = press.type = "button";
+  press.style.inset = "0";
+  own.append(figure, press);
+  root.append(call, canvas, people, own);
   const speech = createSpeech();
   let info: StripInfo | null = null;
   let lanes: readonly Lane[] = [];
   let laid = "";
   let stopPicture = () => {};
+  let pastime: Pastime | null = null;
+  let pressed = false;
 
   const play = () => {
     stopPicture();
     stopPicture = () => {};
     if (!info?.pictured) return;
+    if (pastime) {
+      const [{ time, season }, playing] = [info, pastime];
+      stopPicture = playLive(canvas, (raster, seconds) => {
+        playing.step(seconds, pressed);
+        pressed = false;
+        playing.paint(raster, time, season);
+      });
+      return;
+    }
     const { key, scene, place, time, season, reader } = info;
     const paint = (raster: Raster, tick: number, walked: number) => scene.strip(raster, place, tick, time, season, reader ? walked : null);
     const arrived = reader && !stands() ? arrivedAt(key) : null;
@@ -126,10 +147,44 @@ export function startStrip(): () => void {
   people.addEventListener("pointerleave", speech.hush);
   people.addEventListener("click", speech.hush);
 
+  figure.addEventListener("click", () => {
+    speech.hush();
+    pastime = pastime || !info ? null : info.scene.pastime(Date.now());
+    pressed = false;
+    play();
+    settle();
+  });
+  press.addEventListener("pointerdown", () => { pressed = true; });
+  // Keys and screen readers click without a pointer.
+  press.addEventListener("click", ({ detail }) => { if (detail === 0) pressed = true; });
+  // The reader goes on writing where they were.
+  own.addEventListener("mousedown", (event) => event.preventDefault());
+
+  const lay = ({ style }: HTMLElement, { x, width }: Stretch) => {
+    style.left = `${x * STRIP_SCALE}px`;
+    style.width = `${width * STRIP_SCALE}px`;
+  };
+  const seatReader = () => {
+    const at = info?.pictured && info.reader && !canvas.hidden && !calm() ? pastime?.figure ?? info.scene.figure(info.place) : null;
+    own.hidden = at === null;
+    press.hidden = pastime === null;
+    if (!info || !at) return;
+    lay(figure, at);
+    figure.title = figure.ariaLabel = pastime ? info.pastime.stop : info.pastime.start;
+    press.ariaLabel = info.pastime.press;
+  };
+
+  const endUnseen = () => {
+    if (!pastime) return;
+    pastime = null;
+    play();
+  };
+
   const settle = () => {
     const slot = info && (info.pictured || info.call) ? findSlot() : null;
     if (!slot) {
       speech.hush();
+      endUnseen();
       return root.remove();
     }
     if (root.parentElement !== slot) slot.append(root);
@@ -137,7 +192,10 @@ export function startStrip(): () => void {
     root.style.minWidth = info!.call ? `${24 + GAP * 2}px` : "";
     call.removeAttribute("data-short");
     const asked = info!.call ? Math.min(call.scrollWidth, LONGEST_CALL) + GAP * 2 : 0;
-    canvas.hidden = people.hidden = !info!.pictured || root.clientWidth < WIDTH + asked;
+    canvas.hidden = !info!.pictured || root.clientWidth < WIDTH + asked;
+    if (canvas.hidden) endUnseen();
+    people.hidden = canvas.hidden || pastime !== null;
+    seatReader();
     call.toggleAttribute("data-short", root.clientWidth < asked);
     // Where there is room, the picture moves out from under the header's buttons.
     const buttons = findButtons(slot);
@@ -145,7 +203,7 @@ export function startStrip(): () => void {
     const covered = buttons ? root.getBoundingClientRect().right - buttons.getBoundingClientRect().left - STRIP_LOW_END * STRIP_SCALE + GAP : 0;
     const aside = !canvas.hidden && covered > 0 && root.clientWidth >= WIDTH + asked + covered ? Math.round(covered) : 0;
     root.toggleAttribute("data-aside", aside > 0);
-    canvas.style.right = people.style.right = `${aside}px`;
+    canvas.style.right = people.style.right = own.style.right = `${aside}px`;
     call.style.right = `${canvas.hidden ? GAP : WIDTH + aside + GAP}px`;
   };
 
@@ -160,6 +218,7 @@ export function startStrip(): () => void {
   document.addEventListener("animationstart", onRow);
 
   show = (next) => {
+    if (!next?.pictured || !next.reader || next.key !== info?.key || callsReader(info.awaited, next.awaited)) pastime = null;
     info = next;
     play();
     if (info?.pictured) {

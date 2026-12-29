@@ -179,6 +179,9 @@ export function skinCss({ game, look }: Worn): string {
   add(`${strip}[data-aside]>canvas`, `clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 12px) calc(100% - 8px),calc(100% - 12px) calc(100% - 6px),calc(100% - 8px) calc(100% - 6px),calc(100% - 8px) calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) calc(100% - 2px),100% calc(100% - 2px),100% 100%,0 100%)`);
   add(`${strip}>div`, `position:absolute;right:0;bottom:0;width:${STRIP.width * STRIP_SCALE}px;height:32px`);
   add(`${strip}>div>div`, "position:absolute;top:0;bottom:0;pointer-events:auto;cursor:pointer;-webkit-app-region:no-drag");
+  // The reader's figure stays in front of the rest of the picture while both can be pressed.
+  add(`${strip}>div>button`, "position:absolute;top:0;bottom:0;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;-webkit-app-region:no-drag");
+  add(`${strip}>div>button:first-child`, "z-index:1");
   add(`${strip}>button`, `position:absolute;top:50%;translate:0 -50%;max-width:min(calc(100% - 12px),${LONGEST_CALL}px);height:24px;padding:0 10px;border:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:12px/24px "${PIXEL_FONT}",var(--paseo-ui-font);color:${c.panel};background:${c.accent};box-shadow:0 0 0 1px ${c.outline};cursor:pointer;pointer-events:auto;-webkit-app-region:no-drag`);
   add(`${strip}>button[data-short]`, `width:24px;padding:0;font-size:0;background:${iconImage(drawings.input, icons)} center/16px 16px no-repeat ${c.paper}`);
   add(`${strip}>button[data-stuck]`, `color:${night ? c.text : c.panel};background-color:${c.outline}`);

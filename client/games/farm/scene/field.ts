@@ -29,7 +29,7 @@ export function wetSoil(raster: Raster, square: Square): void {
 }
 
 /** What an agent grows, as far as its work has come. */
-export function growth(raster: Raster, { id, stage, open }: Worker, x: number, bottom: number): void {
+export function growth(raster: Raster, { id, stage, open }: Pick<Worker, "id" | "stage" | "open">, x: number, bottom: number): void {
   const { habit, inks, ripe, glows } = plantOf(id);
   const put = (rows: readonly string[], colors: Readonly<Record<string, string>>, outline: string = OUTLINE) =>
     raster.sprite(rows, x + ((CELL - rows[0]!.length) >> 1), bottom - rows.length, colors, { outline });

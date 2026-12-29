@@ -141,3 +141,10 @@ export function plantOf(agentId: string): Plant {
   const { plants } = RARITIES[rarity];
   return PLANTS.get(plants[Math.max(0, roll(plants.length + 1) - 1)]!)!;
 }
+
+/** Which of these agents grew the rarest plant, the first of equals. */
+export function rarestOf(agentIds: readonly string[]): string | undefined {
+  const rank = Object.keys(RARITIES);
+  const rankOf = (id: string) => rank.indexOf(plantOf(id).rarity);
+  return agentIds.reduce<string | undefined>((best, id) => (best === undefined || rankOf(id) > rankOf(best) ? id : best), undefined);
+}

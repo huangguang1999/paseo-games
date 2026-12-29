@@ -169,6 +169,20 @@ export function placeOf(workspace: Workspace, crew: ReadonlyArray<Worker & { bor
   };
 }
 
+/** A workspace as the reader waits for it: whether it asks, and who works there for them and not for another agent beside it. */
+export interface Awaited { asks: boolean; working: readonly string[] }
+
+export function awaitedAt({ state, workers }: Place, hands: readonly Hand[]): Awaited {
+  const here = new Set(hands.map(({ id }) => id));
+  const sent = new Set(hands.filter(({ parentId }) => parentId !== null && here.has(parentId)).map(({ id }) => id));
+  return { asks: state === "needs_input", working: workers.filter((worker) => works(worker) && worker.stage !== "asking" && !sent.has(worker.id)).map(({ id }) => id) };
+}
+
+/** Whether the reader has something to do there now: a request came, or someone they waited for has stopped, however it ended. */
+export function callsReader(before: Awaited, now: Awaited): boolean {
+  return (now.asks && !before.asks) || before.working.some((id) => !now.working.includes(id));
+}
+
 /** The workspace an address names, or null on any other page. */
 export function workspaceOfPath(path: string): { hostId: string; workspaceId: string } | null {
   const match = /^\/h\/([^/]+)\/workspace\/([^/]+)/.exec(path);

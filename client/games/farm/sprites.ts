@@ -102,3 +102,5 @@ export const RAVEN = {
 export const RAVEN_INKS: Inks = { n: "#3a3550" };
 export const ALERT: Rows = ["WWWWWWW", "WWWRWWW", "WWWRWWW", "WWWRWWW", "WWWWWWW", "WWWRWWW", "WWWWWWW", "...W..."];
 export const SPARKLE: Rows = ["..Y..", "..Y..", "YYWYY", "..Y..", "..Y.."];
+export const BUCKET: Rows = [".ssssss.", "sSSSSSSs", "sUUUUUUs", ".SSSSSs.", ".SSSSSs.", ".SSSSss.", "..ssss.."];
+export const FLOAT: Rows = [".R.", "RRR", "WWW", ".k."];

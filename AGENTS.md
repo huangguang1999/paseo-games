@@ -8,7 +8,7 @@ A Paseo plugin that draws your workspaces and agents as a pixel game. It runs on
 | --- | --- |
 | `client/core/game.ts` | The `Game` interface: everything a game brings. Start here. |
 | `client/core/world/` | From Paseo's workspaces and agents to the `Place` and `Worker` a game draws. No React where it can be avoided. |
-| `client/core/screens/` | The map, the desk, the sidebar rows, the strip beside a workspace's tabs. |
+| `client/core/screens/` | The map, the desk, the hall of archived workspaces (`hall.tsx`), the sidebar rows, the strip beside a workspace's tabs. |
 | `client/core/chat/` | The steps and the receipt under a chat, and the sounds for finished, failed and waiting agents. |
 | `client/core/daily/` | Scheduled tasks (pots and television) above the map, and the daily page. |
 | `client/core/skin/` | The style sheet and the shared icons, as plain functions that return CSS. |
@@ -39,6 +39,7 @@ Dependencies point one way: games know the core, the core never names a game.
 - With the plugin on several connected hosts, the page runs one copy per host. Whatever happens once per page, such as the style sheet or a sound, is done by the first copy to sign up (`client/core/web/`).
 - Time and season come in as arguments, from the reader's settings (`useTime`, `useSeason`). A season changes the land; people, plants and every mark of a state look the same in all four.
 - The reader has a figure of their own in the strip. It says nothing about an agent, so it must not be taken for one, nor stand before anything that does; where there is no room, it stays away.
+- Clicking that figure starts the game's `Pastime`, which takes the strip over. It ends as soon as an agent wants the reader (`callsReader` in `client/core/world/workspaces.ts`), it never takes the focus from what they are writing, and what they win is not kept. It may move by itself, but only by the seconds and the seed it is given.
 - Same place, same picture: use `dice(seed)`, never `Math.random()` or the clock. If `scene.moves(place)` is false, the picture must not depend on `tick`.
 - `:has()` in the style sheet takes only test ids, roles and classes. A test checks this.
 - Do not read a project's files, prompts or replies for a picture, and send nothing anywhere. The box a farmhand speaks in shows the beginning of its last reply as text, read when the pointer rests there and kept nowhere.

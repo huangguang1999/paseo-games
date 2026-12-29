@@ -8,6 +8,7 @@ import { lookOf, themeOf, type Game } from "./core/game";
 import { currentGame, setGames, setWorn, subscribeWorn, worn } from "./core/look-store";
 import { followPage, setPace } from "./core/web/clock";
 import { DeskScreen } from "./core/screens/desk";
+import { HALL_SCREEN, HallScreen } from "./core/screens/hall";
 import { MapScreen } from "./core/screens/map";
 import { SettingsScreen } from "./core/screens/settings";
 import { DESK_SCREEN, MAP_SCREEN, SidebarEntry } from "./core/screens/sidebar";
@@ -66,6 +67,7 @@ function contributePages(client: PluginClientContext): () => void {
   const stops: Array<() => unknown> = [
     client.addScreen({ id: MAP_SCREEN, title: () => currentGame().words.message("map"), Component: MapScreen }),
     client.addScreen({ id: DESK_SCREEN, title: () => currentGame().words.message("desk"), Component: DeskScreen }),
+    client.addScreen({ id: HALL_SCREEN, title: () => currentGame().words.message("hall"), Component: HallScreen }),
     // Keeps the strip fed while the sidebar is closed.
     client.addComposerPillItem({ id: "strip", title: messages.message("strip"), Component: StripFeed }),
     ...contributeChat(client),
@@ -87,6 +89,7 @@ function contributePages(client: PluginClientContext): () => void {
       ...addOpener("map", words.message("openMap"), "Map", ["map", "game", "地图", "游戏"], MAP_SCREEN),
       ...addOpener("desk", words.message("openDesk"), "ShoppingBasket", ["review", "archive", "待查看", "归档"], DESK_SCREEN),
       ...addOpener("ledger", words.message("openLedger"), "ScrollText", ["ledger", "daily", "每日", "统计"], LEDGER_SCREEN),
+      ...addOpener("hall", words.message("openHall"), "Archive", ["archived", "history", "已归档", "历史"], HALL_SCREEN),
     ];
   };
   let entries = addEntries();
