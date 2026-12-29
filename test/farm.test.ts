@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLOT, plotHeight, plotWidth, POT, STRIP, WALK_STEPS, type Pot, type Season, type Time } from "../client/core/game";
 import { createRaster, type Raster } from "../client/core/picture/raster";
@@ -9,8 +10,13 @@ import { FARM_LOOKS } from "../client/games/farm/looks";
 import { LEAF, PLANTS, plantOf, RARITIES } from "../client/games/farm/plants";
 import { farmScene } from "../client/games/farm/scene";
 import { EARTH } from "../client/games/farm/scene/ground";
-import { CLOTHES, RIPE } from "../client/games/farm/sprites";
+import { fence } from "../client/games/farm/scene/fence";
+import { construction } from "../client/games/farm/scene/setup";
+import { rails } from "../client/games/farm/backdrop/buildings";
+import { SEASONS } from "../client/games/farm/seasons";
+import { CLOTHES, OUTLINE, RIPE } from "../client/games/farm/sprites";
 import { GROUND_ROW, POUR_FRAMES } from "../client/games/farm/working-art";
+import { always } from "./arbitrary";
 import { aPlace, aWorker, contrast, plotRaster } from "./helpers";
 
 /** What only the farm promises; what every game must hold to is in `games.test.ts`. */
@@ -361,6 +367,22 @@ describe("the farm's pictures", () => {
 });
 
 describe("the seasons", () => {
+  it("lay snow on every fence, however long, also on one that broke or is being built", () => always(
+    fc.constantFrom("fence", "rails", "running", "failed"), fc.integer({ min: 2, max: 60 }), fc.nat(9), (kind, width, tick) => {
+      const raster = createRaster(80, 40);
+      if (kind === "fence") fence(raster, 4, 20, width, "winter");
+      else if (kind === "rails") rails(raster, 4, 20, width, "winter");
+      else construction(raster, kind as "running" | "failed", 4, 20, width, tick, "winter");
+      const colorAt = (x: number, y: number) => `#${Buffer.from(raster.data.subarray((y * 80 + x) * 4, (y * 80 + x) * 4 + 3)).toString("hex")}`;
+      // A fence that is not whole has one post at least, and a hammer may be over the others.
+      for (let x = 4; x < 4 + (kind === "fence" || kind === "rails" ? width : 1); x += 1) {
+        const top = Array.from({ length: 40 }, (_, y) => y).find((y) => raster.data[(y * 80 + x) * 4 + 3] === 255 && colorAt(x, y) !== OUTLINE);
+        // Beside a post there is its outline alone.
+        if (kind !== "running" && top !== undefined) expect(SEASONS.winter.snow, `${kind} ${x}`).toContain(colorAt(x, top));
+      }
+    },
+  ));
+
   const place = aPlace({ state: "done", pinned: true, workers: [aWorker("a", { stage: "ready" }), aWorker("b", { stage: "seen" })] });
   const paint = (width: number, height: number, fn: (raster: Raster) => void) => {
     const raster = createRaster(width, height);

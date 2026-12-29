@@ -6,8 +6,8 @@ import type { Estate } from "../client/core/world/estates";
 
 /** Whatever Paseo may hand to the plugin, for the properties. */
 
-// `RUNS=20000 npm test` looks further.
-fc.configureGlobal({ numRuns: Number(process.env.RUNS ?? 100) });
+// `RUNS=20000 npm test` looks further. Without the second setting no list is ever longer than ten.
+fc.configureGlobal({ numRuns: Number(process.env.RUNS ?? 100), defaultSizeToMaxWhenMaxSpecified: true });
 
 type Values = [unknown, ...unknown[]];
 /** Checks a property on many cases. Return the promise from the test: one that is dropped checks nothing. */

@@ -26,13 +26,9 @@ export function construction(raster: Raster, setup: Exclude<Setup, "blocked">, x
       raster.dot(post - 2, y - 2, "#ffe07a");
       raster.dot(post + 3, y - 2, "#ffe07a");
     }
-  } else if (narrow) {
-    raster.rect(x, y - 1, 2, 6, "#8a5426");
-    raster.dot(x, y - 1, "#e8bd80");
-    raster.sprite(BROKEN_A, x + 4, y + 1, INKS, { outline: OUTLINE });
   } else {
-    fence(raster, x, y, 8, season);
-    raster.sprite(BROKEN_A, x + 9, y + 1, INKS, { outline: OUTLINE });
+    fence(raster, x, y, narrow ? 2 : 8, season);
+    raster.sprite(BROKEN_A, x + (narrow ? 4 : 9), y + 1, INKS, { outline: OUTLINE });
   }
   if (narrow || setup === "failed") return;
   const lumber = x + width - 12;
