@@ -4,7 +4,7 @@ import type { TurnState } from "../client/core/chat/turn";
 import { followTurn } from "../client/core/chat/use-turn";
 import { followDoing, IDLE, type Doing } from "../client/core/world/activity";
 import { followFacts, type HostFacts } from "../client/core/world/facts";
-import { always } from "./arbitrary";
+import { always10 } from "./arbitrary";
 
 /**
  * Whoever follows something from Paseo ends up where a late comer begins, however the news and the answers
@@ -128,12 +128,12 @@ describe("an agent followed from the start", () => {
   /** In the end the host is always back. */
   const told = story(news).map(([before, steps]): Story<News> => [before, [...steps, ["back"]]]);
 
-  it("is seen doing the same", () => always(told, (all) => {
+  it("is seen doing the same", () => always10(told, (all) => {
     const { at, happen, timeline } = agent();
     return compare(all, happen, at, (changed: (doing: Doing) => void) => followDoing({ agents: { ref: () => ({ timeline }) } } as never, "a", changed), (doing) => doing ?? IDLE);
   }));
 
-  it("is in the same turn", () => always(told, (all) => {
+  it("is in the same turn", () => always10(told, (all) => {
     const { at, happen, timeline } = agent();
     return compare(all, happen, at, (changed: (turn: TurnState) => void) => followTurn(timeline as never, changed), (turn) => turn && [turn.id, turn.running, turn.calls, turn.outputTokens]);
   }));
@@ -143,7 +143,7 @@ describe("a host followed from the start", () => {
   const news = fc.oneof(fc.record({ workspace: fc.nat(2), heartbeats: fc.nat(3) }), fc.record({ agent: fc.nat(2), used: fc.nat(4) }));
   type News = typeof news extends fc.Arbitrary<infer Value> ? Value : never;
 
-  it("has the same facts", () => always(story(news), (told) => {
+  it("has the same facts", () => always10(story(news), (told) => {
     const at = desk();
     const [workspaces, agents] = [0, 1].map(() => new Map([0, 1, 2].map((id) => [id, 0]))) as [Map<number, number>, Map<number, number>];
     const listeners = { workspaces: new Set<(update: unknown) => void>(), agents: new Set<(update: unknown) => void>() };

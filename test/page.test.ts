@@ -160,7 +160,7 @@ describe("the strip beside the tabs", () => {
       const stop = start();
       const [root, row] = [strip()!, document.querySelector("[data-testid=workspace-tabs-row]")!];
       const [figure, press] = root.querySelectorAll<HTMLElement>(":scope>div:last-child>button") as unknown as [HTMLElement, HTMLElement];
-      let key: string | undefined = "a";
+      let last: StripInfo | null = info();
       try {
         for (const each of events) {
           if (each.kind === "width") page.free = each.free;
@@ -172,8 +172,9 @@ describe("the strip beside the tabs", () => {
           const seen = root.isConnected && !root.querySelector("canvas")!.hidden;
           if (paints.mock.calls.length > 0) expect(seen && !press.hidden).toBe(true);
           if (each.kind !== "info") continue;
-          if (each.next?.key !== key) expect(paints).not.toHaveBeenCalled();
-          key = each.next?.key;
+          const { next } = each;
+          if (!next?.pictured || !next.reader || next.key !== last?.key || (next.awaited.asks && !last.awaited.asks)) expect(paints).not.toHaveBeenCalled();
+          last = next;
         }
       } finally {
         stop();

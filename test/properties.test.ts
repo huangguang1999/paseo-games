@@ -45,15 +45,20 @@ describe("luck", () => {
 /** The picture a raster should hold, dot by dot and without any haste. */
 function slowRaster(width: number, height: number) {
   let dots = new Map<string, number[]>();
-  let dark = false;
+  let [dark, pale] = [false, false];
+  const mix = (rgb: number[], by: readonly number[], more: readonly number[]) => rgb.map((part, at) => Math.min(255, roundHalfEven(part * by[at]! + more[at]!)));
   const dot = (x: number, y: number, color: string, glow = false) => {
     if (x < 0 || y < 0 || x >= width || y >= height) return;
-    const rgb = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
-    dots.set(`${x} ${y}`, dark && !glow ? [[0.56, 0], [0.6, 0], [0.74, 22]].map(([by, more], at) => Math.min(255, roundHalfEven(rgb[at]! * by! + more!))) : rgb);
+    let rgb = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+    // The mist is dimmed by night like everything else.
+    if (pale) rgb = mix(rgb, [0.55, 0.55, 0.55], [100, 105, 107]);
+    if (dark && !glow) rgb = mix(rgb, [0.56, 0.6, 0.74], [0, 0, 22]);
+    dots.set(`${x} ${y}`, rgb);
   };
   return {
     dot,
-    clear(night = false) { [dots, dark] = [new Map(), night]; },
+    clear(night = false) { [dots, dark, pale] = [new Map(), night, false]; },
+    haze(on: boolean) { pale = on; },
     rect(x: number, y: number, wide: number, high: number, color: string, glow?: boolean) {
       for (let row = 0; row < high; row += 1) for (let column = 0; column < wide; column += 1) dot(x + column, y + row, color, glow);
     },
@@ -80,7 +85,7 @@ describe("a raster", () => {
     fc.tuple(fc.constant("dot" as const), near, near, color, fc.boolean()),
     fc.tuple(fc.constant("rect" as const), near, near, fc.integer({ min: -2, max: 30 }), fc.integer({ min: -2, max: 30 }), color, fc.boolean()),
     fc.tuple(fc.constant("sprite" as const), rows, near, near, fc.record({ a: color, b: color }, { requiredKeys: ["a"] }), fc.record({ flip: fc.boolean(), outline: color, glow: fc.boolean() }, { requiredKeys: [] })),
-    fc.tuple(fc.constant("clear" as const), fc.boolean()),
+    fc.tuple(fc.constantFrom("clear" as const, "haze" as const), fc.boolean()),
   );
 
   it("holds what drawing it dot by dot would give", () => always(fc.nat(20), fc.nat(20), fc.array(step, { maxLength: 12 }), (width, height, steps) => {

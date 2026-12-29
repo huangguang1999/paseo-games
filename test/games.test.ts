@@ -41,6 +41,11 @@ describe.each(games)("%s", (_id, game: Game) => {
     expect(keys(zh!)).toEqual(keys(en));
   });
 
+  it("gives each page a name of its own, and none that Paseo's sidebar already has", () => {
+    const taken = ["Tasks", "Workspaces", "Schedules", "Hosts", "Usage", "Archived", "Settings", "任务", "工作区", "计划", "主机", "使用情况", "已归档", "设置"];
+    for (const { map, desk, ledger, news, hall } of Object.values(game.words.resources)) expect(new Set([...taken, map, desk, ledger, news, hall]).size).toBe(taken.length + 5);
+  });
+
   it("draws its own icons on the grid, in the shared colours", () => {
     for (const rows of Object.values(game.icons)) {
       expect(rows.length).toBeLessThanOrEqual(16);

@@ -14,6 +14,10 @@ type Values = [unknown, ...unknown[]];
 export function always<Ts extends Values>(...property: Parameters<typeof fc.property<Ts>>): Promise<void> {
   return fc.assert(fc.property<Ts>(...property));
 }
+/** The same on ten times as many, for what goes wrong in a rare order only. */
+export function always10<Ts extends Values>(...property: Parameters<typeof fc.property<Ts>>): Promise<void> {
+  return fc.assert(fc.property<Ts>(...property), { numRuns: fc.readConfigureGlobal().numRuns! * 10 });
+}
 
 export const TIMES: readonly Time[] = ["day", "night"];
 export const SEASONS: readonly Season[] = ["spring", "summer", "autumn", "winter"];
