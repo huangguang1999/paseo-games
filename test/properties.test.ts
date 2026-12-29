@@ -1,8 +1,9 @@
 import type { AgentTimelineItem, ToolCallTimelineItem } from "@getpaseo/protocol/agent-types";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cabinetWidth, plotHeight, plotRows, plotSpan, plotWidth, STRIP, WALK_STEPS } from "../client/core/game";
+import { BACKDROP, cabinetWidth, floorHeight, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLANT, plotHeight, plotRows, plotSpan, plotWidth, PORTRAIT, POT, STRIP, WALK_STEPS } from "../client/core/game";
 import { dice } from "../client/core/picture/dice";
+import { MOST_COLORS } from "../client/core/picture/png";
 import { soon } from "../client/core/picture/queue";
 import { createRaster, type Inks, type Raster, type SpriteOptions } from "../client/core/picture/raster";
 import { afterTurnEvent, amountText, NO_TURN, readTurn, type TurnState } from "../client/core/chat/turn";
@@ -102,6 +103,14 @@ function strict(width: number, height: number): Raster {
   };
 }
 
+/** A picture so drawn, in no more colours than phones can be shown. */
+function drawn({ width, height }: { width: number; height: number }, paint: (raster: Raster) => void): Buffer {
+  const raster = strict(width, height);
+  paint(raster);
+  expect(new Set(new Uint32Array(raster.data.buffer)).size).toBeLessThanOrEqual(MOST_COLORS);
+  return Buffer.from(raster.data);
+}
+
 describe.each(GAMES.map((game) => [game.id, game.scene] as const))("%s", (_id, scene) => {
   const tick = fc.nat(100_000);
   const time = fc.constantFrom(...TIMES);
@@ -111,12 +120,39 @@ describe.each(GAMES.map((game) => [game.id, game.scene] as const))("%s", (_id, s
   it("draws at whole dots in full colours, the same again for the same place, and moves only what it says moves", () => always(
     place, tick, tick, time, season, walked, fc.boolean(), (at, now, later, hour, year, steps, away) => {
       const span = plotSpan(at.workers.length, 3);
-      const plot = (when: number) => { const raster = strict(plotWidth(span), plotHeight(plotRows(at.workers.length, span))); scene.plot(raster, at, when, hour, year, away); return Buffer.from(raster.data); };
-      const strip = (when: number) => { const raster = strict(STRIP.width, STRIP.height); scene.strip(raster, at, when, hour, year, steps); return Buffer.from(raster.data); };
+      const size = { width: plotWidth(span), height: plotHeight(plotRows(at.workers.length, span)) };
+      const plot = (when: number) => drawn(size, (raster) => scene.plot(raster, at, when, hour, year, away));
+      const strip = (when: number) => drawn(STRIP, (raster) => scene.strip(raster, at, when, hour, year, steps));
       const second = scene.moves(at) ? now : later;
       for (const picture of [plot, strip]) expect(picture(now).equals(picture(second))).toBe(true);
     },
   ));
+
+  it("draws all that is always the same so", () => {
+    for (const hour of TIMES) {
+      drawn(LINK, (raster) => scene.link(raster, hour));
+      for (const year of SEASONS) {
+        for (const [size, name] of [[BACKDROP, "backdrop"], [{ width: GROUND_TILE, height: GROUND_TILE }, "ground"], [{ width: GROUND_TILE, height: GROUND_TILE }, "earth"], [HOME, "home"]] as const) drawn(size, (raster) => scene[name](raster, hour, year));
+      }
+    }
+  });
+
+  it("draws the smaller pictures so", () => always(place, tick, time, season, fc.double({ min: 0, max: 1, noNaN: true }), fc.nat(PACK_STEPS - 1), fc.boolean(), (at, now, hour, year, grown, step, yes) => {
+    const span = plotSpan(at.workers.length, 3);
+    drawn({ width: plotWidth(span), height: plotHeight(plotRows(at.workers.length, span)) }, (raster) => scene.pack(raster, at, step, hour, year));
+    drawn({ width: plotWidth(span), height: plotHeight(1 + step) }, (raster) => scene.free(raster, at.seed, hour, year));
+    drawn(PLANT, (raster) => scene.plant(raster, at, hour));
+    drawn(POT, (raster) => scene.pot(raster, { seed: at.seed, paused: yes, grown }, now, hour));
+    drawn(NEWS, (raster) => scene.news(raster, yes, now, hour));
+    for (const each of at.workers) drawn(PORTRAIT, (raster) => scene.portrait(raster, each, hour));
+  }));
+
+  it("draws every floor of the hall so", () => always(fc.array(fc.tuple(fc.nat(6), fc.array(fc.uuid(), { maxLength: 12 })), { maxLength: 60 }), fc.integer({ min: 180, max: 900 }), time, season, (places, width, hour, year) => {
+    const archived = places.map(([project, agents], at) => ({ id: `${at}`, name: "", projectId: `${project}`, project: "", archivedAt: "", agents }));
+    for (const { cases, shelves } of floorsOf(archived, width)) {
+      drawn({ width, height: floorHeight(shelves) }, (raster) => scene.hall(raster, cases.map((each) => ({ ...each, cells: each.places.map(({ agents }) => agents) })), hour, year));
+    }
+  }));
 
   it("gives nobody's stretch of the strip away twice, and says what each picture needs", () => always(place, (at) => {
     const lanes = [...scene.lanes(at)].sort((a, b) => a.x - b.x);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { createStore, useStore } from "../store";
 import type { PaseoAgent, PaseoApi, PaseoWorkspace } from "./paseo";
+import { meanwhile } from "./meanwhile";
 import { borrowApi } from "./use-world";
 
 /** What Paseo's snapshots leave out, read once from each host's own records and then kept up from the updates the app already receives. */
@@ -72,22 +73,27 @@ export function followFacts(api: Pick<PaseoApi, "workspaces" | "agents">, change
     });
     if (moved.length) set({ stamina: new Map([...facts.stamina, ...moved]) });
   };
+  const [workspaces, agents] = [meanwhile<PaseoWorkspace>(), meanwhile<PaseoAgent>()];
   const stops = [
-    api.workspaces.subscribe((update) => { if (update.kind === "upsert") seeWorkspaces([update.workspace]); }),
-    api.agents.subscribe((update) => { if (update.kind === "upsert") seeAgents([update.agent]); }),
+    api.workspaces.subscribe((update) => { if (update.kind === "upsert") { workspaces.note(update.workspace); seeWorkspaces([update.workspace]); } }),
+    api.agents.subscribe((update) => { if (update.kind === "upsert") { agents.note(update.agent); seeAgents([update.agent]); } }),
   ];
-  const readAll = async <Entry>(read: (cursor?: string) => Promise<{ entries: Entry[]; pageInfo: { nextCursor: string | null } }>, see: (entries: Entry[]) => void) => {
-    for (let cursor: string | undefined; live;) {
-      const { entries, pageInfo } = await read(cursor);
+  /** Page by page. A host that does not answer leaves these details out of the picture. */
+  const readAll = async <Entry>(read: (page: { limit: number; cursor?: string }) => Promise<{ entries: Entry[]; pageInfo: { nextCursor: string | null } }>, news: ReturnType<typeof meanwhile<Entry>>, see: (entries: readonly Entry[]) => void) => {
+    for (let cursor: string | null | undefined; live && cursor !== null;) {
+      const heard = await news.ask(read({ limit: 200, ...(cursor && { cursor }) }));
+      if (!heard) return;
+      const [{ entries, pageInfo }, missed] = heard;
       see(entries);
-      if (!pageInfo.nextCursor) return;
-      cursor = pageInfo.nextCursor;
+      for (const entry of missed) see([entry]);
+      cursor = pageInfo.nextCursor || null;
     }
   };
-  const page = (cursor?: string) => ({ limit: 200, ...(cursor ? { cursor } : {}) });
-  // A host that does not answer leaves these details out of the picture.
-  readAll((cursor) => api.workspaces.list({ page: page(cursor) }), seeWorkspaces).catch(() => {});
-  readAll((cursor) => api.agents.list({ scope: "active", page: page(cursor) }), (entries) => seeAgents(entries.map(({ agent }) => agent))).catch(() => {});
+  void readAll((page) => api.workspaces.list({ page }), workspaces, seeWorkspaces);
+  void readAll(async (page) => {
+    const { entries, pageInfo } = await api.agents.list({ scope: "active", page });
+    return { entries: entries.map(({ agent }) => agent), pageInfo };
+  }, agents, seeAgents);
   return () => {
     live = false;
     for (const stop of stops) stop();

@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,6 +14,7 @@ import { addDay, createLedger } from "../server/daily/ledger";
 import { localDay } from "../shared/daily";
 import { readRuns, readSchedules } from "../server/daily/schedules";
 import { summarizeTurn } from "../server/daily/turn";
+import { always } from "./arbitrary";
 import { speak } from "./helpers";
 
 function aSchedule(id: string, fields: Partial<ScheduleSummary> = {}): ScheduleSummary {
@@ -172,6 +174,22 @@ describe("the daily ledger", () => {
     const saved = await readFile(ledger.path, "utf8");
     expect(saved.includes("\"provider\":")).toBe(false);
     expect(JSON.parse(saved).days["2026-12-28"].providers).toEqual({ claude: 2 });
+  });
+
+  it("reads back whatever it wrote, and answers as its RPC promises", () => {
+    // A provider by the name of `__proto__` would be left out.
+    const provider = fc.oneof(fc.constantFrom("claude", "constructor", "toString"), fc.string()).filter((name) => name !== "__proto__");
+    return always(fc.array(fc.record({ provider, completed: fc.nat(3), failed: fc.nat(3), added: fc.nat(), outputTokens: fc.nat() }, { requiredKeys: [] }), { maxLength: 6 }), async (turns) => {
+      const fresh = await mkdtemp(join(home, "ledger-"));
+      const errors: unknown[] = [];
+      const open = () => createLedger({ home: fresh, now, log: (error) => errors.push(error) });
+      const ledger = open();
+      await Promise.all(turns.map((turn) => ledger.record("2026-12-28", turn)));
+      const told = await ledger.list(14);
+      expect(await open().list(14)).toEqual(told);
+      expect(ledgerRpc.output.parse(told)).toEqual(told);
+      expect(errors).toEqual([]);
+    });
   });
 
   it("returns recent calendar days, not merely the latest recorded days", async () => {

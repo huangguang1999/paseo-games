@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { PaseoApi } from "./paseo";
-import type { AgentTimelineItem, ToolCallTimelineItem } from "@getpaseo/protocol/agent-types";
+import type { AgentStreamEvent, AgentTimelineItem, ToolCallTimelineItem } from "@getpaseo/protocol/agent-types";
 import { oneLine } from "./last-reply";
+import { meanwhile } from "./meanwhile";
 import type { Action, Tasks } from "./place";
 import { borrowApi } from "./use-world";
 
@@ -55,7 +56,6 @@ const NOTHING = new Map<string, never>();
 const FAILURE_LIMIT = 120;
 /** Events after which the timeline is read again. */
 export const REWRITES = new Set(["subscription_restored", "replacement", "rewind"]);
-const TRACKED = new Set(["compaction", "todo", "user_message", "provider_switch"]);
 
 /** Call ids already counted in `Doing`'s current failure streak, kept off `Doing` so spread and equality stay plain. */
 const failedCalls = new WeakMap<Doing, ReadonlySet<string>>();
@@ -121,50 +121,41 @@ export function doingAfter(doing: Doing, item: AgentTimelineItem): Doing {
 /** Rows read from the end when a reader comes in halfway: enough to span a stretch of calls back to the task list in one read. */
 const TAIL = 50;
 
-function reduceEntries(entries: readonly { item: AgentTimelineItem; turnId?: string }[]): Doing {
-  let doing = IDLE;
-  let turnId: string | undefined;
-  for (const entry of entries) {
-    if (turnId !== undefined && entry.turnId !== undefined && entry.turnId !== turnId) doing = freshTurn(doing);
-    if (entry.turnId !== undefined) turnId = entry.turnId;
-    doing = doingAfter(doing, entry.item);
-  }
-  return doing;
+interface Followed { doing: Doing; turnId?: string }
+
+function afterEvent(now: Followed, event: AgentStreamEvent): Followed {
+  if (event.type !== "turn_started" && event.type !== "timeline") return now;
+  const turnId = event.turnId ?? now.turnId;
+  const began = event.type === "turn_started" || (now.turnId !== undefined && turnId !== now.turnId);
+  const doing = began ? freshTurn(now.doing) : now.doing;
+  return { doing: event.type === "timeline" ? doingAfter(doing, event.item) : doing, turnId };
 }
 
 /** Follows one agent: what it was at when the reader came, and then each change. */
 export function followDoing(api: Pick<PaseoApi, "agents">, agentId: string, changed: (doing: Doing) => void): () => void {
   const { timeline } = api.agents.ref(agentId);
-  let doing = IDLE;
-  let turnId: string | undefined;
+  let now: Followed = { doing: IDLE };
   let live = true;
-  let heard = 0;
-  const set = (next: Doing) => {
-    if (!live || next === doing) return;
-    doing = next;
-    changed(doing);
+  const news = meanwhile<AgentStreamEvent>();
+  const set = (next: Followed) => {
+    const moved = next.doing !== now.doing;
+    now = next;
+    if (live && moved) changed(now.doing);
   };
-  // Only live events are delivered, so what came before is read; an event that arrives meanwhile is newer.
+  // Only live events are delivered, so what came before is read.
   const read = async () => {
-    const before = heard;
-    const { entries } = await timeline.refetch({ direction: "tail", projection: "projected", limit: TAIL });
-    if (before !== heard) return;
-    turnId = entries.map((entry) => entry.turnId).filter(Boolean).at(-1) ?? turnId;
-    set(reduceEntries(entries));
+    const heard = await news.ask(timeline.refetch({ direction: "tail", projection: "projected", limit: TAIL }));
+    if (!heard) return;
+    const [{ entries }, missed] = heard;
+    set([...entries.map(({ item, turnId }) => ({ type: "timeline", item, turnId }) as AgentStreamEvent), ...missed].reduce(afterEvent, { doing: IDLE }));
   };
   const subscription = timeline.subscribe(({ event }) => {
-    if (REWRITES.has(event.type)) return void read().catch(() => {});
-    if (event.type === "turn_started") {
-      turnId = event.turnId ?? turnId;
-      heard += 1;
-      set(freshTurn(doing));
-      return;
+    if (REWRITES.has(event.type)) {
+      news.forget();
+      return void read();
     }
-    if (event.type !== "timeline") return;
-    const switched = Boolean(event.turnId && turnId && event.turnId !== turnId);
-    if (event.turnId) turnId = event.turnId;
-    if (switched || TRACKED.has(event.item.type) || (event.item.type === "tool_call" && isOwnCall(event.item))) heard += 1;
-    set(doingAfter(switched ? freshTurn(doing) : doing, event.item));
+    news.note(event as AgentStreamEvent);
+    set(afterEvent(now, event as AgentStreamEvent));
   });
   // An agent that cannot be followed keeps its usual tool.
   subscription.ready.then(read).catch(() => {});

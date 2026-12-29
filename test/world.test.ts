@@ -2,7 +2,7 @@ import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plu
 import type { Group, WorkspaceRef } from "@getpaseo/plugin/client";
 import { describe, expect, it, vi } from "vitest";
 import { lasted, lossText, messages, type T } from "../client/core/strings";
-import { actionOf, doingAfter, followDoing, followQueued, IDLE, type Doing, type ToolCall } from "../client/core/world/activity";
+import { actionOf, doingAfter, followQueued, IDLE, type Doing, type ToolCall } from "../client/core/world/activity";
 import { archiveWorkspace } from "../client/core/world/archive";
 import { alongRoads, giveUp, holdLeaving, landsOf, linesOf, settle, type Estate } from "../client/core/world/estates";
 import { followFacts, staminaOf, workspaceFacts, type HostFacts } from "../client/core/world/facts";
@@ -279,50 +279,6 @@ describe("what a snapshot leaves out", () => {
     expect(doingAfter(withList, { type: "user_message", text: "try again" })).toMatchObject({
       tasks: { done: 0, total: 1 }, failures: 0, failure: null,
     });
-  });
-
-  it("knows what an agent was at before the reader came, unless something newer is heard first", async () => {
-    const loading = { type: "compaction", status: "loading" } as const;
-    const follow = () => {
-      const heard: Doing[] = [];
-      let tell = (_event: unknown) => {};
-      let answer = (_entries: unknown[]) => {};
-      const timeline = {
-        subscribe: (listener: (update: unknown) => void) => { tell = (event) => listener({ event }); return Object.assign(() => {}, { ready: Promise.resolve() }); },
-        refetch: vi.fn(() => new Promise((done) => { answer = (items) => done({ entries: items.map((item) => ({ item })) }); })),
-      };
-      const stop = followDoing({ agents: { ref: () => ({ timeline }) } } as unknown as Parameters<typeof followDoing>[0], "a1", (doing) => heard.push(doing));
-      return { heard, stop, timeline, tell: (event: unknown) => tell(event), answer: (items: unknown[]) => answer(items) };
-    };
-    const late = follow();
-    await vi.waitFor(() => expect(late.timeline.refetch).toHaveBeenCalledTimes(1));
-    late.answer([{ type: "tool_call", name: "Read", detail: { type: "read", filePath: "a" } }, loading]);
-    await vi.waitFor(() => expect(late.heard).toEqual([{ ...IDLE, action: "read", asleep: true }]));
-    // What was missed while the host was away is read again.
-    late.tell({ type: "subscription_restored" });
-    late.answer([{ type: "tool_call", name: "Read", detail: { type: "read", filePath: "a" } }, { ...loading, status: "completed" }]);
-    await vi.waitFor(() => expect(late.heard.at(-1)).toEqual({ ...IDLE, action: "read", asleep: false }));
-
-    const passed = follow();
-    await vi.waitFor(() => expect(passed.timeline.refetch).toHaveBeenCalledTimes(1));
-    passed.tell({ type: "timeline", item: { ...loading, status: "completed" } });
-    passed.answer([loading]);
-    await new Promise((done) => setTimeout(done));
-    expect(passed.heard).toEqual([]);
-
-    const listed = follow();
-    await vi.waitFor(() => expect(listed.timeline.refetch).toHaveBeenCalledTimes(1));
-    listed.tell({ type: "timeline", item: { type: "todo", items: [{ text: "new", completed: true }] } });
-    listed.answer([{ type: "todo", items: [{ text: "old", completed: false }, { text: "old2", completed: false }] }]);
-    await new Promise((done) => setTimeout(done));
-    expect(listed.heard).toEqual([{ ...IDLE, tasks: { done: 1, total: 1 } }]);
-    listed.tell({
-      type: "timeline",
-      item: { type: "tool_call", callId: "c1", name: "Bash", status: "failed", error: "boom", detail: { type: "shell", command: "npm test" } },
-    });
-    expect(listed.heard.at(-1)?.failures).toBe(1);
-    listed.tell({ type: "turn_started" });
-    expect(listed.heard.at(-1)).toMatchObject({ tasks: { done: 1, total: 1 }, failures: 0, failure: null });
   });
 
   it("follows how many messages wait in an agent's queue", () => {

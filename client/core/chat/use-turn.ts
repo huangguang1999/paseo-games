@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AgentStreamEvent } from "@getpaseo/protocol/agent-types";
 import type { PaseoTimeline } from "../world/paseo";
 import { REWRITES } from "../world/activity";
+import { meanwhile } from "../world/meanwhile";
 import { borrowApi } from "../world/use-world";
 import { afterTurnEvent, NO_TURN, readTurn, type TurnState } from "./turn";
 
@@ -17,32 +18,38 @@ async function readLast(timeline: PaseoTimeline): Promise<TurnState> {
 export function followTurn(timeline: PaseoTimeline, changed: (turn: TurnState) => void): () => void {
   let turn = NO_TURN;
   let live = true;
-  let asked = 0;
-  /** What happened while the answer was on its way, to be put on top of it; a call seen twice still counts once. */
-  let missed: AgentStreamEvent[] = [];
+  const news = meanwhile<AgentStreamEvent>();
   const set = (next: TurnState) => {
     if (!live || next === turn) return;
     turn = next;
     changed(turn);
   };
-  const read = async (rewritten: boolean) => {
-    const mine = ++asked;
-    missed = [];
-    const answer = await readLast(timeline).catch(() => null);
-    if (!live || !answer || mine !== asked) return;
+  /** Until an answer comes, whatever was asked since. */
+  let rewritten = true;
+  const read = async () => {
+    const heard = await news.ask(readLast(timeline));
+    if (!heard) return;
+    const [answer, missed] = heard;
     const next = missed.reduce(afterTurnEvent, answer);
-    if (rewritten || turn.id === null) return set(next);
+    if (rewritten || turn.id === null) {
+      rewritten = false;
+      return set(next);
+    }
     // Just after a turn begins the answer may still be the one before; just after it ends, the agent may still count as running.
     if (next.id === turn.id) set(turn.running ? next : { ...next, running: false, outputTokens: next.outputTokens ?? turn.outputTokens });
   };
   const subscription = timeline.subscribe(({ event }) => {
-    if (REWRITES.has(event.type)) return void read(true);
-    missed.push(event as AgentStreamEvent);
+    if (REWRITES.has(event.type)) {
+      rewritten = true;
+      news.forget();
+      return void read();
+    }
+    news.note(event as AgentStreamEvent);
     set(afterTurnEvent(turn, event as AgentStreamEvent));
-    if (event.type === "turn_started" || ENDS.has(event.type)) void read(false);
+    if (event.type === "turn_started" || ENDS.has(event.type)) void read();
   });
   subscription.ready.catch(() => {});
-  void read(true);
+  void read();
   return () => {
     live = false;
     subscription();
