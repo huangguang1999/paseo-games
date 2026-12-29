@@ -4,6 +4,7 @@ import type { TurnState } from "../client/core/chat/turn";
 import { followTurn } from "../client/core/chat/use-turn";
 import { followDoing, IDLE, type Doing } from "../client/core/world/activity";
 import { followFacts, type HostFacts } from "../client/core/world/facts";
+import { followOffers, type Offer } from "../client/core/world/providers";
 import { always10, always50 } from "./arbitrary";
 
 /**
@@ -165,5 +166,18 @@ describe("a host followed from the start", () => {
     });
     const api = { workspaces: part("workspaces", workspace), agents: part("agents", (id) => ({ agent: agent(id) })) };
     return compare(told, happen, at, (changed: (facts: HostFacts) => void) => followFacts(api as never, changed), (facts) => facts && [[...facts.workspaces].sort(), [...facts.stamina].sort()]);
+  }));
+
+  it("has the same offers", () => always10(story(fc.record({ provider: fc.nat(2), models: fc.nat(3) })), (told) => {
+    const at = desk();
+    const offered = new Map([0, 1, 2].map((id) => [id, 0]));
+    const listeners = new Set<(update: unknown) => void>();
+    const snapshot = () => ({ entries: [...offered].map(([id, models]) => ({ provider: `p${id}`, source: "custom", models: Array.from({ length: models }, (_, each) => ({ label: `m${each}` })) })) });
+    const happen = ({ provider, models }: { provider: number; models: number }) => {
+      offered.set(provider, models);
+      for (const listener of listeners) listener(snapshot());
+    };
+    const providers = { snapshot: () => at.ask(snapshot), subscribe: (listener: (update: unknown) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } };
+    return compare(told, happen, at, (changed: (offers: readonly Offer[]) => void) => followOffers({ providers } as never, changed), (offers) => offers);
   }));
 });

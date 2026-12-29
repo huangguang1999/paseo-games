@@ -1,4 +1,5 @@
 import { PORTRAIT, STRIP, STRIP_SCALE, type AnyIconName, type Worn } from "../game";
+import { BRAND_NAMES, brandImage, type BrandName } from "./brand-art";
 import { ICON_PALETTE, NIGHT_ICON_PALETTE } from "./icon-art";
 import { FILE_TYPES, labelPalette, labelRows, SHEET } from "./file-art";
 import { drawingsOf, iconCss } from "./icon-css";
@@ -20,9 +21,9 @@ export const LONGEST_CALL = 300;
 const WORK_ANIMATION = "games-work";
 const WAVE_ANIMATION = "games-wave";
 
-const HTML = `html[${LOOK_ATTRIBUTE}]`;
-const id = (name: string) => `[data-testid="${name}"]`;
-const idStart = (name: string) => `[data-testid^="${name}"]`;
+export const HTML = `html[${LOOK_ATTRIBUTE}]`;
+export const id = (name: string) => `[data-testid="${name}"]`;
+export const idStart = (name: string) => `[data-testid^="${name}"]`;
 
 // A chat adds elements all the time, and the browser rechecks a `:has()` for every one its argument might
 // match. So arguments name only test ids, roles and classes, and the element that has them is a named one too.
@@ -42,7 +43,7 @@ const HEADER_HEIGHT = 36;
 /** The sheet behind a tab's menu, as large as the window, is a button of that name too; only a tab says whether it is selected. */
 const TAB = `button${idStart("workspace-tab-")}[aria-selected]`;
 /** Where Paseo lays a state over the corner of a mark: the mark is this box's first child. */
-const MARK_BOX = ">div>div:first-child>div";
+export const MARK_BOX = ">div>div:first-child>div";
 const PALETTE_ROW = idStart("command-center-workspace-");
 const NEW_PAGE = `div:has(>${id("new-workspace-header")})`;
 const NEW_FORM = `${id("new-workspace-header")}+div>div>div:first-child`;
@@ -92,6 +93,8 @@ const BEAT = 160;
 function pixelEdge(outline: string, light: string, shade: string): string {
   return `box-shadow:0 -2px ${outline},0 2px ${outline},-2px 0 ${outline},2px 0 ${outline},inset 2px 2px ${light},inset -2px -2px ${shade}`;
 }
+
+export const brandVar = (brand: BrandName) => `--games-brand-${brand}`;
 
 export function skinCss({ game, look }: Worn): string {
   const { mode, time, palette: c } = look;
@@ -162,6 +165,9 @@ export function skinCss({ game, look }: Worn): string {
     const picture = type.art ? iconImage(drawings[type.art], icons) : `${iconImage(labelRows(type.label!), labelPalette(type))} center/16px 16px no-repeat,var(--games-sheet)`;
     add(FILE_ICONS.map((icon) => `${icon}:has(path[d^="${type.path}"])`), `--games-file:${picture}`);
   }
+
+  // Makers' marks, for the rules that `brand-css.ts` writes as providers and agents come and go.
+  rules.push(`${HTML}{${BRAND_NAMES.map((brand) => `${brandVar(brand)}:${brandImage(brand, time)}`).join(";")}}`);
 
   // Corners: square everywhere; lite keeps the smallest rounding.
   add("body *", `border-radius:${lite ? 2 : 0}px!important`);

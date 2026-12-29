@@ -7,6 +7,7 @@ import { useGame, useLook } from "../look-store";
 import { createStore, useStore } from "../store";
 import { useText } from "../strings";
 import { useSeason } from "../ui";
+import { Brands } from "./brands";
 import { keptReader } from "../web/device";
 import { path, showStrip } from "../web/strip";
 import { useDoings, useQueued } from "../world/activity";
@@ -25,7 +26,7 @@ import { asksReader, awaitedAt, errandsByPlace, longestWaitFirst, placeKey, plac
 export function StripFeed() {
   const look = useLook();
   const leads = useLead();
-  return Platform.OS === "web" && look && leads ? <Feed look={look} /> : null;
+  return Platform.OS === "web" && look && leads ? <><Feed look={look} /><Brands /></> : null;
 }
 
 const feeds = createStore<readonly object[]>([]);

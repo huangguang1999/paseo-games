@@ -109,6 +109,13 @@ function createDress(loadFont: PageOptions["loadFont"]) {
   };
 }
 
+let brands: HTMLStyleElement | null = null;
+/** They stay while the reader is in the settings, which list the same providers. Every host's copy of this plugin writes the same ones. */
+export function wearBrands(css: string): void {
+  brands ??= document.head.appendChild(document.createElement("style"));
+  brands.textContent = css;
+}
+
 /** Every connected host runs its own copy of this plugin; the first one listed dresses the page. */
 interface PageWearer { lead(): void }
 const wearers = (): PageWearer[] => {
@@ -149,6 +156,8 @@ export function installPage({ games, loadFont, onWorn }: PageOptions): () => voi
 
   return () => {
     probe.remove();
+    brands?.remove();
+    brands = null;
     all.splice(all.indexOf(self), 1);
     if (dress) {
       dress.stop();

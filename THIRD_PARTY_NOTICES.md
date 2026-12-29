@@ -35,3 +35,5 @@ This project began as a branch of [better-paseo](https://github.com/RoundRedDot/
 ## Pictures
 
 Every picture is drawn in code in this repository. Nothing is taken from another game.
+
+The marks of Kimi, Seed (Doubao), DeepSeek, Qwen and Antigravity in `client/core/skin/brand-art.ts` are pixel drawings after the makers' own, and show only whose model a provider runs. They are trademarks of their owners, who have no part in this project. The shapes were compared with [LobeHub's icons](https://github.com/lobehub/lobe-icons) (MIT).
