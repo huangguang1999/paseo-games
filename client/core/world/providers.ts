@@ -1,20 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
-import type { PaseoApi } from "./paseo";
+import { createStore, type Readable } from "../store";
 import { meanwhile } from "./meanwhile";
-import { borrowApi } from "./use-world";
+import type { PaseoApi } from "./paseo";
 
 /** What each host's providers are called and which models they offer, as the model picker names them. */
 
 export interface Offer {
   provider: string;
-  /** The reader set it up on top of another, and Paseo shows that one's icon. */
+  /** The name the reader gave it. */
+  label?: string;
+  /** The provider it is set up on top of. */
+  base?: string;
+  /** The reader set it up, and Paseo shows the icon of the one below, or a robot. */
   borrows: boolean;
   models: readonly string[];
 }
 
-type Entries = Awaited<ReturnType<PaseoApi["providers"]["snapshot"]>>["entries"];
-const offersOf = (entries: Entries): readonly Offer[] => entries.map(({ provider, source, iconSvg, models }) => ({
-  provider, borrows: source === "custom" && !iconSvg, models: (models ?? []).map(({ label }) => label),
+/** Paseo says since 0.23 what a provider extends. */
+type Entries = (Awaited<ReturnType<PaseoApi["providers"]["snapshot"]>>["entries"][number] & { extends?: string })[];
+const offersOf = (entries: Entries): readonly Offer[] => entries.map(({ provider, label, extends: base, source, iconSvg, models }) => ({
+  provider, label, base, borrows: source === "custom" && !iconSvg, models: (models ?? []).map((model) => model.label),
 }));
 
 /** Follows one host. Every piece of news is the whole list again. */
@@ -30,16 +34,26 @@ export function followOffers(api: Pick<PaseoApi, "providers">, changed: (offers:
   };
 }
 
-/** The offers of these hosts. List only connected ones: a host that comes back is then read afresh. */
-export function useOffers(hostIds: readonly string[]): readonly Offer[] {
-  const key = JSON.stringify(hostIds);
-  const [byHost, setByHost] = useState<ReadonlyMap<string, readonly Offer[]>>(new Map());
-  useEffect(() => {
-    const stops = (JSON.parse(key) as string[]).map((hostId) => {
-      const api = borrowApi(hostId);
-      return api ? followOffers(api, (offers) => setByHost((all) => new Map(all).set(hostId, offers))) : () => {};
-    });
-    return () => { for (const stop of stops) stop(); };
-  }, [key]);
-  return useMemo(() => [...byHost.values()].flat(), [byHost]);
+type ProvidersApi = Parameters<typeof followOffers>[0];
+/** What several hosts offer. Following them takes no component, for ours are gone while the reader is in the settings, where providers are added. */
+export function createOffers(apiOf: (hostId: string) => ProvidersApi | null): Readable<readonly Offer[]> & { follow(hostIds: readonly string[]): void } {
+  const { read, subscribe, write } = createStore<readonly Offer[]>([]);
+  const byHost = new Map<string, readonly Offer[]>();
+  const stops = new Map<string, () => void>();
+  return {
+    read,
+    subscribe,
+    /** Name the connected hosts only: one that comes back is then read afresh, and what one that left had offered stays until then. */
+    follow(hostIds) {
+      for (const [hostId, stop] of stops) {
+        if (hostIds.includes(hostId)) continue;
+        stop();
+        stops.delete(hostId);
+      }
+      for (const hostId of hostIds) {
+        const api = stops.has(hostId) ? null : apiOf(hostId);
+        if (api) stops.set(hostId, followOffers(api, (offers) => write([...byHost.set(hostId, offers).values()].flat())));
+      }
+    },
+  };
 }

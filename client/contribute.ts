@@ -7,6 +7,7 @@ import { contributeDaily, LEDGER_SCREEN } from "./core/daily";
 import { lookOf, themeOf, type Game } from "./core/game";
 import { currentGame, setGames, setWorn, subscribeWorn, worn } from "./core/look-store";
 import { followPage, setPace } from "./core/web/clock";
+import { startBrands } from "./core/screens/brands";
 import { DeskScreen } from "./core/screens/desk";
 import { HALL_SCREEN, HallScreen } from "./core/screens/hall";
 import { MapScreen } from "./core/screens/map";
@@ -26,7 +27,7 @@ export function contributeGames(client: PluginClientContext): () => void {
   stops.push(contributePages(client));
   if (Platform.OS === "web") {
     const keepPace = () => setPace(worn()?.look.mode ?? "standard");
-    stops.push(followPage(), startStrip(), subscribeWorn(keepPace));
+    stops.push(followPage(), startStrip(), startBrands(client.paseo), subscribeWorn(keepPace));
     keepPace();
     stops.push(client.addSettingsScreen({ id: "look", title: messages.message("settings"), icon: "Palette", Component: () => createElement(SettingsScreen, { client }) }));
   }

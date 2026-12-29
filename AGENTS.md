@@ -12,6 +12,7 @@ A Paseo plugin that draws your workspaces and agents as a pixel game. It runs on
 | `client/core/chat/` | The steps and the receipt under a chat, and the sounds for finished, failed and waiting agents. |
 | `client/core/daily/` | Scheduled tasks (pots and television) above the map, and the daily page. |
 | `client/core/skin/` | The style sheet and the shared icons, as plain functions that return CSS. |
+| `client/core/skin/brands/` | The marks of model makers, hosts and coding agents, 16 by 16 pixels, as rows of letters. |
 | `client/core/web/` | The only code that may touch the browser (`document`, `window`, canvas, `localStorage`). |
 | `client/games/<id>/` | One game: looks, words, icons, sprites, and the scene, one file per thing it paints. |
 | `client/games.ts` | The list of games. |
@@ -32,6 +33,7 @@ Dependencies point one way: games know the core, the core never names a game.
 - Pictures are painted on whole pixels. Never rotate, skew or scale a drawing by a fraction; draw another frame instead.
 - Page elements move by `transform` with `steps()` only. Canvases move through `client/core/web/clock.ts`, which stops in a hidden page and for readers who ask for less motion. Phones have no canvas: `Picture` shows them the first tick as a PNG (`client/core/picture/png.ts`), one picture at a time, so painting one must stay quick.
 - Icons that can stand side by side need drawings of their own, even when they are close in meaning: a mark or another colour on the same drawing is enough (`client/core/skin/icon-variants.ts`).
+- To add a maker's mark, put an entry with its `names` and `rows` into a file of `client/core/skin/brands/`; `k` and `K` are the outline and the ink that turn with day and night, other letters are listed in `inks`. If Paseo draws that mark itself, `drawn` says how to recognise its drawing. `test/brands.test.ts` checks that it can be read on every ground, looks like no other, and that its names find it alone.
 - Paseo fades text out into the colour it gave a place itself (a folded message, the close button of a tab). A rule that lays another background there sets that fade too, with `fades` in `client/core/skin/skin-css.ts`.
 - Live events alone do not tell what began before the reader came. Subscribe, then read once, and again after a reconnect, and put what happens in the meantime on top of the answer (`client/core/world/meanwhile.ts`). `test/following.test.ts` lets news and answers cross in every order.
 - A new fact about a workspace goes into `Place` or `Worker`, and every game must show it. `test/games.test.ts` paints each one.
@@ -41,7 +43,7 @@ Dependencies point one way: games know the core, the core never names a game.
 - The reader has a figure of their own in the strip. It says nothing about an agent, so it must not be taken for one, nor stand before anything that does; where there is no room, it stays away.
 - Clicking that figure starts the game's `Pastime`, which takes the strip over. It ends as soon as an agent wants the reader (`callsReader` in `client/core/world/workspaces.ts`), it never takes the focus from what they are writing, and what they win is not kept. It may move by itself, but only by the seconds and the seed it is given.
 - Same place, same picture: use `dice(seed)`, never `Math.random()` or the clock. If `scene.moves(place)` is false, the picture must not depend on `tick`.
-- `:has()` in the style sheet takes only test ids, roles and classes. A test checks this.
+- `:has()` in the style sheet takes only elements named by a test id, a role, a class or an attribute. A test checks this.
 - Do not read a project's files, prompts or replies for a picture, and send nothing anywhere. The box a farmhand speaks in shows the beginning of its last reply as text, read when the pointer rests there and kept nowhere.
 - All art is painted in code and all sounds are made for this project; there are no picture files to load. Do not copy any from an existing game.
 

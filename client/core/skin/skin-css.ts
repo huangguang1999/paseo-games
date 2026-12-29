@@ -1,5 +1,5 @@
 import { PORTRAIT, STRIP, STRIP_SCALE, type AnyIconName, type Worn } from "../game";
-import { BRAND_NAMES, brandImage, type BrandName } from "./brand-art";
+import { ownBrandCss } from "./brand-css";
 import { ICON_PALETTE, NIGHT_ICON_PALETTE } from "./icon-art";
 import { FILE_TYPES, labelPalette, labelRows, SHEET } from "./file-art";
 import { drawingsOf, iconCss } from "./icon-css";
@@ -94,8 +94,6 @@ function pixelEdge(outline: string, light: string, shade: string): string {
   return `box-shadow:0 -2px ${outline},0 2px ${outline},-2px 0 ${outline},2px 0 ${outline},inset 2px 2px ${light},inset -2px -2px ${shade}`;
 }
 
-export const brandVar = (brand: BrandName) => `--games-brand-${brand}`;
-
 export function skinCss({ game, look }: Worn): string {
   const { mode, time, palette: c } = look;
   const { frames, wave } = game.working;
@@ -166,8 +164,7 @@ export function skinCss({ game, look }: Worn): string {
     add(FILE_ICONS.map((icon) => `${icon}:has(path[d^="${type.path}"])`), `--games-file:${picture}`);
   }
 
-  // Makers' marks, for the rules that `brand-css.ts` writes as providers and agents come and go.
-  rules.push(`${HTML}{${BRAND_NAMES.map((brand) => `${brandVar(brand)}:${brandImage(brand, time)}`).join(";")}}`);
+  rules.push(ownBrandCss(time));
 
   // Corners: square everywhere; lite keeps the smallest rounding.
   add("body *", `border-radius:${lite ? 2 : 0}px!important`);

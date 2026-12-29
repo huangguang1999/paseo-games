@@ -4,7 +4,7 @@ import type { TurnState } from "../client/core/chat/turn";
 import { followTurn } from "../client/core/chat/use-turn";
 import { followDoing, IDLE, type Doing } from "../client/core/world/activity";
 import { followFacts, type HostFacts } from "../client/core/world/facts";
-import { followOffers, type Offer } from "../client/core/world/providers";
+import { createOffers, followOffers, type Offer } from "../client/core/world/providers";
 import { always10, always50 } from "./arbitrary";
 
 /**
@@ -179,5 +179,45 @@ describe("a host followed from the start", () => {
     };
     const providers = { snapshot: () => at.ask(snapshot), subscribe: (listener: (update: unknown) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } };
     return compare(told, happen, at, (changed: (offers: readonly Offer[]) => void) => followOffers({ providers } as never, changed), (offers) => offers);
+  }));
+});
+
+describe("hosts that come and go", () => {
+  const step = fc.oneof(
+    fc.record({ host: fc.constantFrom("a", "b"), models: fc.nat(3) }),
+    fc.uniqueArray(fc.constantFrom("a", "b")),
+    fc.constantFrom("write" as const, "send" as const),
+  );
+
+  it("offer what they do now once they are back", () => always50(fc.array(step, { maxLength: 24 }), async (steps) => {
+    const at = desk();
+    const offered = new Map([["a", 0], ["b", 0]]);
+    const listeners = new Map([...offered.keys()].map((host) => [host, new Set<(update: unknown) => void>()]));
+    let online: readonly string[] = [];
+    const snapshot = (host: string) => ({ entries: [{ provider: host, source: "custom", models: Array.from({ length: offered.get(host)! }, (_, each) => ({ label: `m${each}` })) }] });
+    const apiOf = (host: string) => online.includes(host) ? {
+      providers: {
+        snapshot: () => at.ask(() => snapshot(host)),
+        subscribe: (listener: (update: unknown) => void) => { listeners.get(host)!.add(listener); return () => { listeners.get(host)!.delete(listener); }; },
+      },
+    } as never : null;
+    const offers = createOffers(apiOf);
+    const connect = (hosts: readonly string[]) => { online = hosts; offers.follow(hosts); };
+    for (const each of steps) {
+      await settled();
+      if (typeof each === "string") at[each]();
+      else if ("host" in each) {
+        offered.set(each.host, each.models);
+        if (online.includes(each.host)) for (const listener of listeners.get(each.host)!) listener(snapshot(each.host));
+      } else connect(each);
+    }
+    connect(["a", "b"]);
+    await at.clear();
+    expect(offers.read().map(({ provider, models }) => [provider, models.length]).sort()).toEqual([...offered]);
+    expect([...listeners.values()].map((all) => all.size)).toEqual([1, 1]);
+    // Those that are gone keep their last word and are listened to no more.
+    connect([]);
+    expect(offers.read()).toHaveLength(2);
+    expect([...listeners.values()].map((all) => all.size)).toEqual([0, 0]);
   }));
 });

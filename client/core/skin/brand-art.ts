@@ -1,140 +1,62 @@
 import type { Time } from "../game";
+import { AGENTS } from "./brands/agents";
+import { HOSTS } from "./brands/hosts";
+import { MAKERS } from "./brands/makers";
 import { ICON_PALETTE, NIGHT_ICON_PALETTE } from "./icon-art";
 import { iconImage, type Rows } from "./pixel-svg";
 
 /**
- * Pixel versions of model makers' marks. Paseo gives a provider that `extends`
- * another the other's icon, so all that extend Claude would look the same.
- * The marks belong to their makers; see `THIRD_PARTY_NOTICES.md`.
+ * Pixel versions of the marks of model makers, of those who serve models and
+ * of coding agents. The marks belong to their owners; see `THIRD_PARTY_NOTICES.md`.
  */
 
-interface Brand {
-  /** What the ids of its providers contain. */
+export interface Brand {
+  /** What a provider's id or label says when it is this one's, in small letters and with `-` between words. */
   names: readonly string[];
+  /** Where Paseo draws the mark itself: an element that no other of its icons holds. */
+  drawn?: readonly string[];
   rows: Rows;
-  /** Letters beside `k`, the outline every icon has. */
-  inks: Readonly<Record<string, string>>;
+  /** Letters beside `k`, the outline every icon has, and `K`, a plain ink that turns light on a dark theme. */
+  inks?: Readonly<Record<string, string>>;
   /** Those that would vanish on a dark theme. */
   nightInks?: Readonly<Record<string, string>>;
 }
 
-export const BRANDS = {
-  kimi: {
-    names: ["kimi", "moonshot"],
-    inks: { K: "#2d2430", U: "#1f86f5" },
-    nightInks: { K: "#e9e4f7" },
-    rows: [
-      "............UUU.",
-      "............UUU.",
-      ".KKK....KKK.UU..",
-      ".KKK...KKK......",
-      ".KKK..KKK.......",
-      ".KKK.KKK........",
-      ".KKKKKK.........",
-      ".KKKKKKK........",
-      ".KKK.KKKK.......",
-      ".KKK...KKKK.....",
-      ".KKK....KKKKK...",
-      ".KKK......KKK...",
-    ],
-  },
-  seed: {
-    names: ["seed", "doubao"],
-    inks: { V: "#a970f5", B: "#2f4be8", T: "#3fd6b4" },
-    rows: [
-      "....kkkkk.......",
-      "...kVVVVVkk.....",
-      "..kVVVVVVVVk....",
-      ".kVVVVVVVVBBk...",
-      ".kVVVVVVVVBBBk..",
-      ".kVVVVVkkTTBBBk.",
-      ".kVVVVk.kTTTTTk.",
-      ".kVVBk..kTTTTTk.",
-      ".kVBBk..kTTTTTk.",
-      ".kBBBk..kTTTTk..",
-      ".kBBBk.kTTTTk...",
-      ".kBBBBkTTTTk....",
-      "..kBBBBTTTk.....",
-      "...kBBBTkk......",
-      "....kkkk........",
-    ],
-  },
-  deepseek: {
-    names: ["deepseek"],
-    inks: { D: "#4d6bf0", W: "#fffaf0", e: "#1d2a6b" },
-    rows: [
-      "...........k....",
-      ".....kkk..kDkkk.",
-      "..kkkDDDkkkDkDDk",
-      ".kDDDDDDDDkDDDk.",
-      ".kDDDDDDDDkDDDk.",
-      "kDDDDDDDDDDDDk..",
-      "kDWWWDDDDDDDDk..",
-      "kDWWWWDDWeDDDk..",
-      "kDWWWWWDDDDDDk..",
-      ".kDWWWWWDDDDk...",
-      ".kDDWWDWWDDDDk..",
-      "..kDDDDDDDDkk...",
-      "...kDDDDDkk.....",
-      "....kkkkk.......",
-    ],
-  },
-  qwen: {
-    names: ["qwen"],
-    inks: { Q: "#6168f5" },
-    rows: [
-      "......QQQ.......",
-      ".....QQQQQ......",
-      "....QQQQQQQQQQ..",
-      "....QQQQQQQQQQQ.",
-      ".QQ..QQQQQQQQQ..",
-      "QQQQ............",
-      "QQQQQ......QQ...",
-      ".QQQQQ....QQQQ..",
-      ".QQQQQ....QQQQQ.",
-      "..QQQQQ..QQQQQQQ",
-      ".QQQQQQ..QQQQQQQ",
-      ".QQQQQ..QQQQQQQ.",
-      ".QQQQQ.QQQQQ....",
-      "..QQQ..QQQQQ....",
-      ".......QQQQ.....",
-      "........QQ......",
-    ],
-  },
-  antigravity: {
-    names: ["antigravity", "agy"],
-    inks: { Y: "#f2c23c", O: "#f2913c", R: "#ea5a45", G: "#7fc45c", T: "#4fb8b0", P: "#8a7fd8", U: "#4a92ee" },
-    rows: [
-      ".......kk.......",
-      "......kYOk......",
-      ".....kYYORk.....",
-      "....kGYYORRk....",
-      "....kGGYORRk....",
-      "....kGGPPRRk....",
-      "...kTTPPPPRPk...",
-      "...kTTUPPPPPk...",
-      "...kUUUkkPPUk...",
-      "..kUUUUkkUUUUk..",
-      "..kUUUk..kUUUk..",
-      ".kUUUk....kUUUk.",
-      ".kUUk......kUUk.",
-      "kUUUk......kUUUk",
-      ".kkk........kkk.",
-    ],
-  },
-} satisfies Record<string, Brand>;
+const ALL = { ...MAKERS, ...HOSTS, ...AGENTS };
+export type BrandName = keyof typeof ALL;
+export const BRANDS: Readonly<Record<BrandName, Brand>> = ALL;
+export const BRAND_NAMES = Object.keys(ALL) as BrandName[];
 
-export type BrandName = keyof typeof BRANDS;
-export const BRAND_NAMES = Object.keys(BRANDS) as BrandName[];
+/** Longest first, so that `github-copilot` is Copilot and not GitHub. */
+const NAMES = BRAND_NAMES.flatMap((brand) => BRANDS[brand].names.map((name) => [name, brand] as const)).sort(([a], [b]) => b.length - a.length);
+/** `kimi-k2`, `kimik2` and `kimicode` are Kimi, but `metadata` is not Meta. */
+const ENDS = /^(ai|api|cli|cloud|code|coder|local)?(?![a-z](?!\d))/;
+const fits = (words: string, at: number, name: string) => words.startsWith(name, at)
+  && (name > "\u007f" || (!/[a-z0-9]/.test(words[at - 1] ?? "") && ENDS.test(words.slice(at + name.length))));
 
-export function brandOf(provider: string): BrandName | null {
-  return BRAND_NAMES.find((brand) => BRANDS[brand].names.some((name) => provider.includes(name))) ?? null;
+/** Every brand a text names, in its order. */
+function brandsIn(text: string): BrandName[] {
+  const words = text.toLowerCase().replace(/[^a-z0-9\u0080-\uffff]+/g, "-");
+  const found: BrandName[] = [];
+  for (let at = 0; at < words.length; at += 1) {
+    const named = NAMES.find(([name]) => fits(words, at, name));
+    if (!named) continue;
+    found.push(named[1]);
+    at += named[0].length - 1;
+  }
+  return found;
+}
+
+/** Whose models a provider runs. One that runs Kimi through Claude Code says both, so the one it `extends` does not count. */
+export function brandOf({ provider, label = "", base = "" }: { provider: string; label?: string; base?: string }): BrandName | null {
+  const [borrowed] = brandsIn(base);
+  return [...brandsIn(provider), ...brandsIn(label)].find((brand) => brand !== borrowed) ?? null;
 }
 
 export function brandPalette(name: BrandName, time: Time): Readonly<Record<string, string>> {
-  const { inks, nightInks }: Brand = BRANDS[name];
+  const { inks, nightInks } = BRANDS[name];
   const night = time === "night";
-  return { k: (night ? NIGHT_ICON_PALETTE : ICON_PALETTE).k!, ...inks, ...(night && nightInks) };
+  return { k: (night ? NIGHT_ICON_PALETTE : ICON_PALETTE).k!, K: night ? "#e9e4f7" : "#2d2430", ...inks, ...(night && nightInks) };
 }
 
 export function brandImage(name: BrandName, time: Time): string {

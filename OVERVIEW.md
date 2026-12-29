@@ -13,7 +13,7 @@ Paseo Games turns your workspaces and agents into a pixel game. The first game i
 - **Plant hall**: every archived workspace as a potted plant, in a cabinet for its project. The pot holds the rarest plant that grew there, and a number when there were several. Rest the pointer on one for its name; click to open the workspace, where Paseo offers to restore it. The button is on the map, beside the daily shipments.
 - **Seasons**: spring blossom, autumn leaves and winter snow follow the month, or stay on the season you pick.
 - Pixel icons, frames and marks across Paseo.
-- **Marks for custom providers**: a provider of yours that extends another one wears that one's icon in Paseo. If its ID names Kimi, Seed (or Doubao), DeepSeek, Qwen or Antigravity, it gets that maker's mark in pixels, in the model picker, on tabs, on the model button and in the provider settings. Not on phones.
+- **Makers' marks in pixels**: about 200 model makers, hosts and coding agents, from Claude, Codex and Gemini to Kimi, GLM and OpenRouter, in colours that can be read by day and by night. They take the place of the icons Paseo draws itself. A provider of yours that extends another one wears that one's icon in Paseo; here it gets the mark of the maker that its ID or its name says, in the model picker, on tabs, on the model button and in the provider settings. An icon you set yourself stays as it is. The Command Center does not say which provider a model or an agent belongs to, so there such a provider keeps the mark of the one it extends. Not on phones.
 
 ## Looks
 

@@ -110,10 +110,16 @@ function createDress(loadFont: PageOptions["loadFont"]) {
 }
 
 let brands: HTMLStyleElement | null = null;
-/** They stay while the reader is in the settings, which list the same providers. Every host's copy of this plugin writes the same ones. */
-export function wearBrands(css: string): void {
+/** The rules of `brandCss`. The copy of this plugin on every host writes those it knows; where two know the same place, they say the same. */
+export function wearBrands(css: string | null): void {
+  if (css === null) {
+    brands?.remove();
+    brands = null;
+    return;
+  }
   brands ??= document.head.appendChild(document.createElement("style"));
-  brands.textContent = css;
+  // Paseo tells of its providers more often than they change, and new rules make it look at the whole page again.
+  if (brands.textContent !== css) brands.textContent = css;
 }
 
 /** Every connected host runs its own copy of this plugin; the first one listed dresses the page. */
@@ -156,8 +162,6 @@ export function installPage({ games, loadFont, onWorn }: PageOptions): () => voi
 
   return () => {
     probe.remove();
-    brands?.remove();
-    brands = null;
     all.splice(all.indexOf(self), 1);
     if (dress) {
       dress.stop();

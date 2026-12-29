@@ -154,6 +154,9 @@ export const MONO_NAMES: Readonly<Record<keyof typeof MONO_ART, Readonly<Record<
   pointer: { "mouse-pointer-2": 0, "mouse-pointer-click": 0 },
 };
 
+/** The grid is 16 wide: a 12 to 15 pixel icon is drawn at 16, and this margin keeps it the room it had. */
+export const ROOM = [[12, "-2px"], [13, "-1px -2px -2px -1px"], [14, "-1px"], [15, "0 -1px -1px 0"]] as const;
+
 const select = (names: readonly string[]) => names.map((name) => `svg.lucide-${name}`).join(",");
 
 /**
@@ -168,8 +171,7 @@ export function iconCss(scope: string, time: Time, drawings: Drawings): string {
     // Icons without a drawing keep their shape, with square ends and corners.
     `${scope} svg.lucide{shape-rendering:crispEdges;stroke-linecap:butt;stroke-linejoin:miter}`,
     `${scope} :is(${select(all)})>*{display:none}`,
-    // The grid is 16 wide: a 12 to 15 pixel icon is drawn at 16 and keeps the room it had.
-    ...[[12, "-2px"], [13, "-1px -2px -2px -1px"], [14, "-1px"], [15, "0 -1px -1px 0"]].map(([size, margin]) =>
+    ...ROOM.map(([size, margin]) =>
       `${scope} :is(${select(all)})[width="${size}"]{width:16px;height:16px;margin:${margin}}`),
   ];
   for (const [art, names] of Object.entries(ICON_NAMES) as [AnyIconName, readonly string[]][]) {
