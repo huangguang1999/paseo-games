@@ -1,4 +1,4 @@
-import type { ToolCallDetail } from "@getpaseo/protocol/agent-types";
+import type { ToolCallDetail, ToolCallTimelineItem } from "@getpaseo/protocol/agent-types";
 
 export interface Changes { added: number; removed: number }
 
@@ -34,4 +34,10 @@ export function changesOf(detail: ToolCallDetail): Changes {
   if (detail.type === "write") return { added: linesOf(detail.content ?? "").length, removed: 0 };
   if (detail.type !== "edit") return NONE;
   return DIFF.test(detail.unifiedDiff ?? "") ? ofDiff(detail.unifiedDiff!) : ofReplacement(detail.oldString ?? "", detail.newString ?? "");
+}
+
+/** Lines all these calls changed, as far as they are over. */
+export function changesOfAll(calls: ReadonlyArray<Pick<ToolCallTimelineItem, "status" | "detail">>): Changes {
+  return calls.filter(({ status }) => status === "completed").map(({ detail }) => changesOf(detail))
+    .reduce((sum, { added, removed }) => ({ added: sum.added + added, removed: sum.removed + removed }), NONE);
 }

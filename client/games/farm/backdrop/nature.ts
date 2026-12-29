@@ -42,6 +42,21 @@ export function stars(raster: Raster, bottom: number, seed: number): void {
   }
 }
 
+type Holds = (x: number, y: number) => boolean;
+/** Fills a shape inside a box and may draw a line round it. `color` may ask what else the shape holds. */
+export function shape(raster: Raster, [left, top, right, bottom]: readonly [number, number, number, number], inside: Holds, color: (x: number, y: number, holds: Holds) => string, outline?: string): void {
+  const wide = right - left + 3;
+  const held = new Uint8Array(wide * (bottom - top + 3));
+  const at = (x: number, y: number) => (y - top + 1) * wide + x - left + 1;
+  for (let y = top; y <= bottom; y += 1) for (let x = left; x <= right; x += 1) if (inside(x, y)) held[at(x, y)] = 1;
+  const holds: Holds = (x, y) => held[at(x, y)] === 1;
+  for (let y = top; y <= bottom; y += 1) for (let x = left; x <= right; x += 1) {
+    const here = at(x, y);
+    if (held[here]) raster.dot(x, y, color(x, y, holds));
+    else if (outline && (held[here - 1] || held[here + 1] || held[here - wide] || held[here + wide])) raster.dot(x, y, outline);
+  }
+}
+
 /** Flat below, puffs above; `y` is its lower edge. */
 export function cloud(raster: Raster, x: number, y: number, width: number, seed: number): void {
   const roll = dice(seed);
@@ -50,10 +65,7 @@ export function cloud(raster: Raster, x: number, y: number, width: number, seed:
     const at = (puff + 0.5) / count;
     return { x: x + at * width, radius: 3 + Math.sin(at * Math.PI) * width * 0.11 + roll(3) };
   });
-  const inside = (px: number, py: number) => puffs.some((puff) => (px - puff.x) ** 2 + ((py - y + 1) * 1.25) ** 2 < puff.radius ** 2);
-  for (let py = y - 20; py <= y; py += 1) for (let px = x - 6; px < x + width + 6; px += 1) {
-    if (inside(px, py)) raster.dot(px, py, py > y - 3 ? "#dfeaf2" : "#fffdf6");
-  }
+  shape(raster, [x - 6, y - 20, x + width + 5, y], (px, py) => puffs.some((puff) => (px - puff.x) ** 2 + ((py - y + 1) * 1.25) ** 2 < puff.radius ** 2), (_, py) => py > y - 3 ? "#dfeaf2" : "#fffdf6");
 }
 
 interface Ridge { base: number; height: number; step: number; seed: number; bottom: number; sharp?: number; shade: string; light: string }
@@ -63,10 +75,12 @@ export function ridge(raster: Raster, { base, height, step, seed, bottom, sharp 
   const edge = wave(seed + 9, step / 5);
   const rock = wave(seed + 4, 9);
   const top = (x: number) => Math.round(base - height * peaks(x) ** sharp - edge(x) * height * 0.14);
-  for (let x = 0; x < BACKDROP.width; x += 1) for (let y = top(x); y < bottom; y += 1) {
-    const at = x + (y - top(x)) * 0.35 + (rock(y * 2 + x * 0.2) - 0.5) * 7;
-    const climbs = peaks(at + 5) > peaks(at - 5) + 0.012;
-    raster.dot(x, y, climbs && y < base - height * 0.05 ? light : shade);
+  for (let x = 0; x < BACKDROP.width; x += 1) {
+    const high = top(x);
+    for (let y = high; y < bottom; y += 1) {
+      const at = x + (y - high) * 0.35 + (rock(y * 2 + x * 0.2) - 0.5) * 7;
+      raster.dot(x, y, y < base - height * 0.05 && peaks(at + 5) > peaks(at - 5) + 0.012 ? light : shade);
+    }
   }
   return top;
 }
@@ -115,8 +129,8 @@ function leaves(raster: Raster, circles: readonly Circle[], tones: Tones, seed: 
   const roll = dice(seed);
   const ragged = Array.from({ length: 64 }, () => roll(100) / 100);
   const inside = (x: number, y: number) => circles.some(([cx, cy, radius]) => {
-    const turn = Math.floor((Math.atan2(y - cy, x - cx) / Math.PI + 1) * radius * 0.9);
-    return Math.hypot(x - cx, y - cy) < radius - 0.9 * ragged[turn & 63]!;
+    const far = Math.hypot(x - cx, y - cy);
+    return far < radius && far < radius - 0.9 * ragged[Math.floor((Math.atan2(y - cy, x - cx) / Math.PI + 1) * radius * 0.9) & 63]!;
   });
   const lit = (x: number, y: number) => Math.max(...circles.map(([cx, cy, radius]) => {
     const [dx, dy] = [(x - cx) / radius, (y - cy) / radius];
@@ -125,12 +139,10 @@ function leaves(raster: Raster, circles: readonly Circle[], tones: Tones, seed: 
   }));
   const [left, right] = [Math.min(...circles.map(([x, , radius]) => x - radius)) - 2, Math.max(...circles.map(([x, , radius]) => x + radius)) + 2];
   const [top, bottom] = [Math.min(...circles.map(([, y, radius]) => y - radius)) - 2, Math.max(...circles.map(([, y, radius]) => y + radius)) + 2];
-  for (let y = Math.floor(top); y <= bottom; y += 1) for (let x = Math.floor(left); x <= right; x += 1) {
-    if (inside(x, y)) {
-      const light = lit(x, y) + ((x * 7 + y * 13 + (x * y) % 5) % 9) / 41 - 0.11;
-      raster.dot(x, y, tones[light > 0.52 ? 3 : light > 0.16 ? 2 : light > -0.26 ? 1 : 0]);
-    } else if (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1)) raster.dot(x, y, outline);
-  }
+  shape(raster, [Math.floor(left), Math.floor(top), Math.floor(right), Math.floor(bottom)], inside, (x, y) => {
+    const light = lit(x, y) + ((x * 7 + y * 13 + (x * y) % 5) % 9) / 41 - 0.11;
+    return tones[light > 0.52 ? 3 : light > 0.16 ? 2 : light > -0.26 ? 1 : 0];
+  }, outline);
 }
 
 type Limb = readonly [x0: number, y0: number, x1: number, y1: number, radius: number];
@@ -170,14 +182,10 @@ function bareTree(raster: Raster, x: number, y: number, size: number, seed: numb
   });
   const [left, right] = [Math.floor(x - size * 1.15) - 2, Math.ceil(x + size * 1.15) + 2];
   const [high, bottom] = [Math.floor(cy - size * 0.35) - 2, y + 1];
-  for (let py = high; py <= bottom; py += 1) for (let px = left; px <= right; px += 1) {
-    if (inside(px, py)) {
-      const snowed = py <= low && !inside(px, py - 1) && (px + py + seed) % 3 !== 0;
-      raster.dot(px, py, snowed ? s.snow[2] : !inside(px - 1, py) ? "#a8652f" : BARK);
-    } else if (inside(px - 1, py) || inside(px + 1, py) || inside(px, py - 1) || inside(px, py + 1)) {
-      raster.dot(px, py, OUTLINE);
-    }
-  }
+  shape(raster, [left, high, right, bottom], inside, (px, py, holds) => {
+    const snowed = py <= low && !holds(px, py - 1) && (px + py + seed) % 3 !== 0;
+    return snowed ? s.snow[2] : holds(px - 1, py) ? BARK : "#a8652f";
+  }, OUTLINE);
 }
 
 /** A leafy tree; its trunk stands on (`x`, `y`). */

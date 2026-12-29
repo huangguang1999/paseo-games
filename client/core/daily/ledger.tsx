@@ -1,10 +1,9 @@
 import { StyleSheet, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRpc, type PluginScreenProps } from "@getpaseo/plugin/client";
-import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { ledgerRpc, type DayLedger } from "../../../shared/daily";
 import { amountText } from "../chat/turn";
-import { Plate, useInk, Words, type Ink } from "../ui";
+import { columnOf, Page, Plate, useInk, Words, type Ink } from "../ui";
 import { useDailyText, type DailyText } from "./words";
 
 export const LEDGER_SCREEN = "ledger";
@@ -20,7 +19,7 @@ export function LedgerScreen({ theme, layout, host }: PluginScreenProps) {
   const read = useRpc(ledgerRpc);
   const { data } = useQuery({ queryKey: ["games", "ledger"], queryFn: () => read({ days: DAYS }), refetchInterval: 60_000 });
   const { compact } = layout;
-  if (!data) return <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }} />;
+  if (!data) return <Page theme={theme} />;
   const { since, days } = data;
   const today = days.find((day) => day.date === data.today) ?? NOTHING;
   const most = Math.max(1, ...days.map(turnsOf));
@@ -29,27 +28,25 @@ export function LedgerScreen({ theme, layout, host }: PluginScreenProps) {
     [t("outputTokens"), amountText(today.outputTokens)], [t("newAgents"), today.agents], [t("archivedWorkspaces"), today.archived],
   ];
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, { padding: compact ? 12 : 24 }]}>
-        <View style={styles.group}>
-          <Words ink={ink} color={ink.muted}>{t("today")}</Words>
-          <View style={styles.numbers}>
-            {numbers.map(([label, value]) => (
-              <Plate key={label} ink={ink} style={[styles.number, compact && styles.even]}>
-                <Words ink={ink} style={{ fontSize: ink.size * (compact ? 1.5 : 2), lineHeight: ink.size * (compact ? 2 : 2.5) }}>{value}</Words>
-                <Words ink={ink} small color={ink.muted} lines={1}>{label}</Words>
-              </Plate>
-            ))}
-          </View>
+    <Page theme={theme} style={columnOf(compact)}>
+      <View style={styles.group}>
+        <Words ink={ink} color={ink.muted}>{t("today")}</Words>
+        <View style={styles.numbers}>
+          {numbers.map(([label, value]) => (
+            <Plate key={label} ink={ink} style={[styles.number, compact && styles.even]}>
+              <Words ink={ink} style={{ fontSize: ink.size * (compact ? 1.5 : 2), lineHeight: ink.size * (compact ? 2 : 2.5) }}>{value}</Words>
+              <Words ink={ink} small color={ink.muted} lines={1}>{label}</Words>
+            </Plate>
+          ))}
         </View>
-        {days.length > 0 && (
-          <Plate ink={ink} style={styles.days}>
-            {days.map((day) => <Day key={day.date} day={day} share={turnsOf(day) / most} compact={compact} ink={ink} t={t} />)}
-          </Plate>
-        )}
-        {since && <Words ink={ink} small color={ink.muted}>{t("recordingSince", { date: since, host: host.label })}</Words>}
-      </ScrollView>
-    </View>
+      </View>
+      {days.length > 0 && (
+        <Plate ink={ink} style={styles.days}>
+          {days.map((day) => <Day key={day.date} day={day} share={turnsOf(day) / most} compact={compact} ink={ink} t={t} />)}
+        </Plate>
+      )}
+      {since && <Words ink={ink} small color={ink.muted}>{t("recordingSince", { date: since, host: host.label })}</Words>}
+    </Page>
   );
 }
 
@@ -67,8 +64,6 @@ function Day({ day, share, compact, ink, t }: { day: DayLedger; share: number; c
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  page: { flexGrow: 1, gap: 24, width: "100%", maxWidth: 1040, alignSelf: "center" },
   group: { gap: 10 },
   numbers: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   number: { flexGrow: 1, minWidth: 140, paddingHorizontal: 12, paddingVertical: 8 },

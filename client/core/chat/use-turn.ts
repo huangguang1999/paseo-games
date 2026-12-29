@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import type { AgentStreamEvent } from "@getpaseo/protocol/agent-types";
 import type { PaseoTimeline } from "../world/paseo";
+import { REWRITES } from "../world/activity";
 import { borrowApi } from "../world/use-world";
 import { afterTurnEvent, NO_TURN, readTurn, type TurnState } from "./turn";
 
 const ENDS = new Set(["turn_completed", "turn_failed", "turn_canceled"]);
-const REWRITES = new Set(["replacement", "rewind", "subscription_restored"]);
 
 async function readLast(timeline: PaseoTimeline): Promise<TurnState> {
   const { agent, entries } = await timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true, projection: "projected" });

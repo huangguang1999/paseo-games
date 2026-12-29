@@ -1,5 +1,5 @@
 import type { AgentStreamEvent, AgentTimelineItem, ToolCallTimelineItem } from "@getpaseo/protocol/agent-types";
-import { changesOf } from "../../../shared/changes";
+import { changesOfAll, type Changes } from "../../../shared/changes";
 import { actionOf, isOwnCall } from "../world/activity";
 import type { Action } from "../world/place";
 import type { Say } from "./words";
@@ -60,30 +60,19 @@ export function afterTurnEvent(turn: TurnState, event: AgentStreamEvent): TurnSt
 /** Calls of one kind in a row. */
 export interface TurnStep { action: Action; count: number }
 
-export interface TurnSummary {
-  steps: readonly TurnStep[];
-  added: number;
-  removed: number;
-  files: readonly string[];
-}
+export interface TurnSummary extends Changes { steps: readonly TurnStep[]; files: readonly string[] }
 
 export function summarizeTurn(calls: readonly ToolCallTimelineItem[]): TurnSummary {
   const steps: TurnStep[] = [];
   const files = new Set<string>();
-  let added = 0;
-  let removed = 0;
-  for (const call of calls) {
-    const action = actionOf(call);
+  for (const { detail, mcp, status } of calls) {
+    const action = actionOf({ detail, mcp });
     const last = steps.at(-1);
     if (last?.action === action) last.count += 1;
     else steps.push({ action, count: 1 });
-    if (call.status !== "completed") continue;
-    const changes = changesOf(call.detail);
-    added += changes.added;
-    removed += changes.removed;
-    if (call.detail.type === "edit" || call.detail.type === "write") files.add(call.detail.filePath);
+    if (status === "completed" && (detail.type === "edit" || detail.type === "write")) files.add(detail.filePath);
   }
-  return { steps, added, removed, files: [...files] };
+  return { ...changesOfAll(calls), steps, files: [...files] };
 }
 
 export function actionCounts(steps: readonly TurnStep[]): ReadonlyMap<Action, number> {

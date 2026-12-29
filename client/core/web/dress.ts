@@ -1,5 +1,4 @@
 import { Platform } from "react-native";
-import type { Asset } from "../../../shared/assets";
 import { BACKDROP, wornFor, type Game, type Season, type Worn } from "../game";
 import { createRaster } from "../picture/raster";
 import { keptFont, keptSeason, seasonAt } from "./device";
@@ -12,7 +11,7 @@ const inMacApp = () => /Electron/.test(navigator.userAgent) && /Mac/.test(naviga
 
 export interface PageOptions {
   games: readonly Game[];
-  loadAsset(asset: Asset): Promise<Uint8Array>;
+  loadFont(): Promise<Uint8Array>;
   onWorn(worn: Worn | null): void;
 }
 
@@ -32,7 +31,7 @@ async function backdropUrl({ game, look }: Worn, season: Season): Promise<string
 }
 
 /** The page's clothes: the style sheet, the pixel font and the backdrops. One bundle at a time wears them. */
-function createDress(loadAsset: PageOptions["loadAsset"]) {
+function createDress(loadFont: PageOptions["loadFont"]) {
   const html = document.documentElement;
   let style: HTMLStyleElement | null = null;
   let font: Promise<FontFace | null> | null = null;
@@ -47,7 +46,7 @@ function createDress(loadAsset: PageOptions["loadAsset"]) {
   // Every rule names the pixel font before the reader's own, so without it the page falls back by itself.
   const wantsFont = () => style !== null && keptFont.read() === "pixel";
   const showFont = () => {
-    if (wantsFont()) font ??= loadAsset("font").then((bytes) => new FontFace(PIXEL_FONT, bytes as BufferSource).load()).catch(report("pixel font"));
+    if (wantsFont()) font ??= loadFont().then((bytes) => new FontFace(PIXEL_FONT, bytes as BufferSource).load()).catch(report("pixel font"));
     void font?.then((face) => { if (face) document.fonts[wantsFont() ? "add" : "delete"](face); });
   };
   const stopFont = keptFont.subscribe(showFont);
@@ -118,7 +117,7 @@ const wearers = (): PageWearer[] => {
 };
 
 /** Dresses the page in the look whose theme the host is painting, and undresses it for any other theme. */
-export function installPage({ games, loadAsset, onWorn }: PageOptions): () => void {
+export function installPage({ games, loadFont, onWorn }: PageOptions): () => void {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
   // A theme change runs a transition on the host's own background colour, so it is heard without polling.
   const probe = document.createElement("div");
@@ -136,7 +135,7 @@ export function installPage({ games, loadAsset, onWorn }: PageOptions): () => vo
   };
   const self: PageWearer = {
     lead() {
-      dress = createDress(loadAsset);
+      dress = createDress(loadFont);
       dress.wear(worn);
     },
   };

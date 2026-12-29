@@ -1,6 +1,7 @@
 import type { AgentStreamEvent, AgentTimelineItem, ToolCallDetail, ToolCallTimelineItem } from "@getpaseo/protocol/agent-types";
 import { describe, expect, it, vi } from "vitest";
-import { base64Of, hearAttention, NEW_HEARING, SAMPLE_RATE, SOUND_GAP, wavOf, type Caller, type SoundKind } from "../client/core/chat/sound";
+import { base64Of } from "../client/core/picture/base64";
+import { hearAttention, NEW_HEARING, SAMPLE_RATE, SOUND_GAP, wavOf, type Caller, type SoundKind } from "../client/core/chat/sound";
 import { ACTION_ICONS, actionCounts, afterTurnEvent, amountText, durationText, fileTail, NO_TURN, readTurn, summarizeTurn, type TurnState } from "../client/core/chat/turn";
 import { followTurn } from "../client/core/chat/use-turn";
 import { words, type Say } from "../client/core/chat/words";

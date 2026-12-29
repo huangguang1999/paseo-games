@@ -1,3 +1,4 @@
+import { base64Of } from "./base64";
 import type { Raster } from "./raster";
 
 /** A raster as a PNG address, for phones: they have no canvas, and blur what they enlarge, so it is enlarged here. */
@@ -81,17 +82,6 @@ function chunk(name: string, content: readonly number[]): readonly number[] {
   return [...word(content.length), ...body, ...word(~check)];
 }
 
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-function base64(bytes: readonly number[]): string {
-  let text = "";
-  for (let at = 0; at < bytes.length; at += 3) {
-    const three = (bytes[at]! << 16) | ((bytes[at + 1] ?? 0) << 8) | (bytes[at + 2] ?? 0);
-    text += LETTERS[three >> 18]! + LETTERS[(three >> 12) & 63]!
-      + (at + 1 < bytes.length ? LETTERS[(three >> 6) & 63]! : "=") + (at + 2 < bytes.length ? LETTERS[three & 63]! : "=");
-  }
-  return text;
-}
-
 const FROM_LEFT = 1;
 const FROM_ABOVE = 2;
 
@@ -117,5 +107,5 @@ export function pngUri({ width, height, data }: Pick<Raster, "width" | "height" 
     }
   }
   const header = [...word(width * times), ...word(height * times), 8, 6, 0, 0, 0];
-  return `data:image/png;base64,${base64([137, 80, 78, 71, 13, 10, 26, 10, ...chunk("IHDR", header), ...chunk("IDAT", pack.end()), ...chunk("IEND", [])])}`;
+  return `data:image/png;base64,${base64Of([137, 80, 78, 71, 13, 10, 26, 10, ...chunk("IHDR", header), ...chunk("IDAT", pack.end()), ...chunk("IEND", [])])}`;
 }

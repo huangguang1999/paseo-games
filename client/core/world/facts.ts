@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
+import { createStore, useStore } from "../store";
 import type { PaseoAgent, PaseoApi, PaseoWorkspace } from "./paseo";
 import { borrowApi } from "./use-world";
 
@@ -95,15 +96,13 @@ export function followFacts(api: Pick<PaseoApi, "workspaces" | "agents">, change
 
 /** One follower per host, however many parts of the page look at it. */
 const followers = new Map<string, { users: number; stop(): void }>();
-let world: ReadonlyMap<string, HostFacts> = new Map();
-const listeners = new Set<() => void>();
+const world = createStore<ReadonlyMap<string, HostFacts>>(new Map());
 
 function publish(hostId: string, facts: HostFacts | null): void {
-  const next = new Map(world);
+  const next = new Map(world.read());
   if (facts) next.set(hostId, facts);
   else next.delete(hostId);
-  world = next;
-  for (const listener of [...listeners]) listener();
+  world.write(next);
 }
 
 function join(hostId: string): () => void {
@@ -121,11 +120,6 @@ function join(hostId: string): () => void {
   };
 }
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-};
-
 /** The facts of these hosts. List only connected ones: a host that comes back is then read afresh. */
 export function useFacts(hostIds: readonly string[]): (hostId: string) => HostFacts {
   const key = JSON.stringify(hostIds);
@@ -133,6 +127,6 @@ export function useFacts(hostIds: readonly string[]): (hostId: string) => HostFa
     const leaves = (JSON.parse(key) as string[]).map(join);
     return () => { for (const leave of leaves) leave(); };
   }, [key]);
-  const now = useSyncExternalStore(subscribe, () => world, () => world);
+  const now = useStore(world);
   return useMemo(() => (hostId: string) => now.get(hostId) ?? NOTHING, [now]);
 }

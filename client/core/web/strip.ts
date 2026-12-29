@@ -5,6 +5,7 @@ import { arrivedAt } from "./device";
 import { createSpeech } from "./speech";
 import { LONGEST_CALL, ROW_ANIMATION } from "../skin/skin-css";
 import type { Raster } from "../picture/raster";
+import type { Readable } from "../store";
 import type { Place } from "../world/place";
 import { callsReader, type Awaited } from "../world/workspaces";
 
@@ -47,19 +48,19 @@ const STEPS_PER_TICK = 3;
 /** Between the request and what stands beside it. */
 const GAP = 6;
 
-export function currentPath(): string {
-  return location.pathname;
-}
-
-export function subscribePath(listener: () => void): () => void {
-  const pages = (globalThis as { navigation?: EventTarget }).navigation;
-  pages?.addEventListener("currententrychange", listener);
-  addEventListener("popstate", listener);
-  return () => {
-    pages?.removeEventListener("currententrychange", listener);
-    removeEventListener("popstate", listener);
-  };
-}
+/** The page the window is on. */
+export const path: Readable<string> = {
+  read: () => location.pathname,
+  subscribe(listener) {
+    const pages = (globalThis as { navigation?: EventTarget }).navigation;
+    pages?.addEventListener("currententrychange", listener);
+    addEventListener("popstate", listener);
+    return () => {
+      pages?.removeEventListener("currententrychange", listener);
+      removeEventListener("popstate", listener);
+    };
+  },
+};
 
 let show: ((info: StripInfo | null) => void) | null = null;
 export function showStrip(info: StripInfo | null): void {

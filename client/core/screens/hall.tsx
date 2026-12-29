@@ -1,15 +1,14 @@
 import { memo, useCallback, useMemo, useRef, useState, type RefObject } from "react";
-import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRpc, useTranslation, type PluginScreenProps } from "@getpaseo/plugin/client";
-import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { archiveRpc, type Archived } from "../../../shared/archive";
 import { cabinetHeight, cabinetWidth, floorHeight, HALL, type Game, type Season, type Time } from "../game";
 import { useGame } from "../look-store";
 import { Picture, scaleFor } from "../picture/picture";
 import type { Raster } from "../picture/raster";
 import { archivedText, useText, type T } from "../strings";
-import { Plate, useInk, useLookUnder, useSeason, Words, type Ink } from "../ui";
+import { Page, Plate, useInk, useLookUnder, useSeason, Words, type Ink } from "../ui";
 import { tiled } from "../web/ground";
 import { floorsOf, type Case, type Floor } from "../world/hall";
 import { useMinute, useTime } from "../world/use-world";
@@ -47,22 +46,20 @@ export function HallScreen({ theme, layout, host, navigation }: PluginScreenProp
   const dug = look !== null && look.mode !== "lite";
   let top = compact ? 0 : MARGIN;
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
-      <ScrollView style={styles.fill} scrollEventThrottle={16} onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => { scrolled.current = event.nativeEvent.contentOffset.y; }}
-        contentContainerStyle={[styles.page, !compact && styles.margin, Platform.OS === "web" && dug && tiled(game, "ground", time, season, LARGEST)]}>
-        <View onLayout={(event: LayoutChangeEvent) => setRoom(event.nativeEvent.layout.width - (compact ? 0 : FRAME * 2))} />
-        {data?.length === 0 && <Plate ink={ink} style={styles.nothing}><Words ink={ink} color={ink.muted}>{t("nothingArchived")}</Words></Plate>}
-        {floors.length > 0 && (
-          <View style={[styles.hall, !compact && { borderWidth: FRAME, borderColor: dug ? look.palette.wood : ink.line }]}>
-            {floors.map((floor) => {
-              const from = top;
-              top += floorHeight(floor.shelves) * scale;
-              return <HallFloor key={floor.cases[0]!.key} floor={floor} width={width} scale={scale} top={from} scrolled={scrolled} now={now} time={time} season={season} ink={ink} accent={theme.colors.accent} t={t} game={game} onOpen={openWorkspace ? open : null} />;
-            })}
-          </View>
-        )}
-      </ScrollView>
-    </View>
+    <Page theme={theme} scrollEventThrottle={16} onScroll={(event) => { scrolled.current = event.nativeEvent.contentOffset.y; }}
+      style={[!compact && styles.margin, Platform.OS === "web" && dug && tiled(game, "ground", time, season, LARGEST)]}>
+      <View onLayout={(event: LayoutChangeEvent) => setRoom(event.nativeEvent.layout.width - (compact ? 0 : FRAME * 2))} />
+      {data?.length === 0 && <Plate ink={ink} style={styles.nothing}><Words ink={ink} color={ink.muted}>{t("nothingArchived")}</Words></Plate>}
+      {floors.length > 0 && (
+        <View style={[styles.hall, !compact && { borderWidth: FRAME, borderColor: dug ? look.palette.wood : ink.line }]}>
+          {floors.map((floor) => {
+            const from = top;
+            top += floorHeight(floor.shelves) * scale;
+            return <HallFloor key={floor.cases[0]!.key} floor={floor} width={width} scale={scale} top={from} scrolled={scrolled} now={now} time={time} season={season} ink={ink} accent={theme.colors.accent} t={t} game={game} onOpen={openWorkspace ? open : null} />;
+          })}
+        </View>
+      )}
+    </Page>
   );
 }
 
@@ -122,8 +119,6 @@ function Told({ place, middle, room, at, ink, now, t, game }: { place: Archived;
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  page: { flexGrow: 1 },
   margin: { padding: MARGIN },
   hall: { alignSelf: "center" },
   nothing: { alignSelf: "flex-start", margin: 12, paddingHorizontal: 12, paddingVertical: 8 },

@@ -1,17 +1,17 @@
-import { useSyncExternalStore } from "react";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { SettingsCard, SettingsSection, SettingsSelect, SettingsSwitch } from "@getpaseo/plugin/client/ui";
 import { SoundSettings } from "../chat";
+import { useStore } from "../store";
 import { useText } from "../strings";
 import { keptFont, keptMode, keptReader, keptSeason, keptTime } from "../web/device";
 
 export function SettingsScreen({ client }: { client: PluginClientContext }) {
   const t = useText();
-  const mode = useSyncExternalStore(keptMode.subscribe, keptMode.read, keptMode.read);
-  const time = useSyncExternalStore(keptTime.subscribe, keptTime.read, keptTime.read);
-  const season = useSyncExternalStore(keptSeason.subscribe, keptSeason.read, keptSeason.read);
-  const reader = useSyncExternalStore(keptReader.subscribe, keptReader.read, keptReader.read) === "on";
-  const font = useSyncExternalStore(keptFont.subscribe, keptFont.read, keptFont.read);
+  const mode = useStore(keptMode);
+  const time = useStore(keptTime);
+  const season = useStore(keptSeason);
+  const reader = useStore(keptReader) === "on";
+  const font = useStore(keptFont);
   return (
     <>
       <SettingsSection title={t("look")}>

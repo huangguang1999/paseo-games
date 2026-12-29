@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform } from "react-native";
 import { useTranslation, useWorkspace, useWorkspaces, type WorkspaceRef } from "@getpaseo/plugin/client";
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import type { Lane, Look } from "../game";
 import { useGame, useLook } from "../look-store";
+import { createStore, useStore } from "../store";
 import { useText } from "../strings";
 import { useSeason } from "../ui";
 import { keptReader } from "../web/device";
-import { currentPath, showStrip, subscribePath } from "../web/strip";
+import { path, showStrip } from "../web/strip";
 import { useDoings, useQueued } from "../world/activity";
 import { useFacts } from "../world/facts";
 import { oneLine, readLastReply, replyLine } from "../world/last-reply";
@@ -27,30 +28,19 @@ export function StripFeed() {
   return Platform.OS === "web" && look && leads ? <Feed look={look} /> : null;
 }
 
-const feeds: object[] = [];
-const feedListeners = new Set<() => void>();
-const announce = () => { for (const listener of [...feedListeners]) listener(); };
-const subscribeFeeds = (listener: () => void) => {
-  feedListeners.add(listener);
-  return () => { feedListeners.delete(listener); };
-};
-
+const feeds = createStore<readonly object[]>([]);
 function useLead(): boolean {
   const [me] = useState(() => ({}));
   useEffect(() => {
-    feeds.push(me);
-    announce();
-    return () => {
-      feeds.splice(feeds.indexOf(me), 1);
-      announce();
-    };
+    feeds.write([...feeds.read(), me]);
+    return () => feeds.write(feeds.read().filter((feed) => feed !== me));
   }, [me]);
-  return useSyncExternalStore(subscribeFeeds, () => feeds[0] === me, () => false);
+  return useStore(feeds)[0] === me;
 }
 
 function Feed({ look }: { look: Look }) {
-  const path = useSyncExternalStore(subscribePath, currentPath, currentPath);
-  const place = useMemo(() => workspaceOfPath(path), [path]);
+  const at = useStore(path);
+  const place = useMemo(() => workspaceOfPath(at), [at]);
   const here = useWorkspaces(useMemo(() => ({
     hosts: [place?.hostId ?? ""], where: (workspace: PluginWorkspaceSnapshot) => workspace.id === place?.workspaceId,
   }), [place]))[0];
@@ -77,7 +67,7 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   const { t: name } = useTranslation(gameWords);
   const hands = useHands();
   const pictured = look.mode !== "lite";
-  const reader = useSyncExternalStore(keptReader.subscribe, keptReader.read, keptReader.read) === "on";
+  const reader = useStore(keptReader) === "on";
   const mine = useMemo(() => atPlace(hands, here), [hands, here]);
   const working = pictured ? idsOf(mine).slice(0, 8).join(" ") : "";
   const doings = useDoings(here.hostId, working);

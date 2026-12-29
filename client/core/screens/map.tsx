@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { useHosts, useWorkspace, useWorkspaces, type PluginHostSummary, type PluginScreenProps, type WorkspaceRef } from "@getpaseo/plugin/client";
-import { ScrollView } from "@getpaseo/plugin/client/ui";
+import { grouped } from "../../../shared/grouped";
 import { HOME, LINK, PACK_STEPS, PLOT, plotHeight, plotWidth, type Scene, type Season, type Time } from "../game";
 import { LEDGER_SCREEN, Yard } from "../daily";
 import { HALL_SCREEN } from "./hall";
@@ -11,7 +11,7 @@ import { seedOf } from "../picture/dice";
 import { Picture, PlayedOnce, scaleFor } from "../picture/picture";
 import type { Raster } from "../picture/raster";
 import { lasted, useText, type T } from "../strings";
-import { Plate, StateIcon, useInk, useLookUnder, useSeason, Words, type Ink } from "../ui";
+import { Page, Plate, StateIcon, useInk, useLookUnder, useSeason, Words, type Ink } from "../ui";
 import { setOut } from "../web/device";
 import { tiled } from "../web/ground";
 import { useDoings } from "../world/activity";
@@ -70,15 +70,9 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
   const agentsAt = useAgentsAt(crews);
 
   const regions = useMemo(() => {
-    const byHost = new Map<string, Estate[]>();
-    for (const estate of estates) {
-      const list = byHost.get(estate.hostId);
-      if (list) list.push(estate);
-      else byHost.set(estate.hostId, [estate]);
-    }
     // This page's own host first, the rest in the reader's order.
     const order = [host.id, ...hosts.map((each) => each.serverId).filter((id) => id !== host.id)];
-    return [...byHost].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)).map(([id, group]) => [id, landsOf(group)] as const);
+    return [...grouped(estates, (estate) => estate.hostId)].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)).map(([id, group]) => [id, landsOf(group)] as const);
   }, [estates, hosts, host.id]);
 
   const openWorkspace = navigation?.openWorkspace;
@@ -99,41 +93,39 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
   const land = dug && [{ borderColor: look.palette.wood, backgroundColor: game.earth[time] }, grounded && tiled(game, "earth", time, season, scale)];
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, { padding: layout.compact ? 12 : 24 }, grounded && tiled(game, "ground", time, season, scale)]}>
-        <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)} />
-        {width > 0 && <View style={[styles.regions, { width: plotWidth(per) * scale + EDGE * 2 }]}>
-          <View style={styles.top}>
-            {dug && per > 2 && <Picture width={HOME.width} height={HOME.height} scale={2} moves={false} paint={paintHome} />}
-            <View style={styles.yard}><Yard ink={ink} time={time} compact={per === 2} onOpen={openWorkspace ? openOwn : null} onLedger={openLedger} onHall={openHall} /></View>
+    <Page theme={theme} style={[{ padding: layout.compact ? 12 : 24 }, grounded && tiled(game, "ground", time, season, scale)]}>
+      <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)} />
+      {width > 0 && <View style={[styles.regions, { width: plotWidth(per) * scale + EDGE * 2 }]}>
+        <View style={styles.top}>
+          {dug && per > 2 && <Picture width={HOME.width} height={HOME.height} scale={2} moves={false} paint={paintHome} />}
+          <View style={styles.yard}><Yard ink={ink} time={time} compact={per === 2} onOpen={openWorkspace ? openOwn : null} onLedger={openLedger} onHall={openHall} /></View>
+        </View>
+        {regions.map(([id, lands]) => (
+          <View key={id} style={styles.region}>
+            {regions.length > 1 && (
+              <Plate ink={ink} style={styles.sign}>
+                <Words ink={ink} style={styles.strong}>{away.has(id) ? `${nameOf(id)} · ${t("offline")}` : nameOf(id)}</Words>
+              </Plate>
+            )}
+            {lands.map(({ key, title, spots }) => (
+              <View key={key} style={[styles.land, { borderColor: ink.line }, land]}>
+                {title !== "" && <Plate ink={ink} style={[styles.sign, styles.project]}><Words ink={ink} small lines={1}>{title}</Words></Plate>}
+                {linesOf(spots, agentsAt, per).map(({ lots, rows, free }) => (
+                  <View key={lots[0]!.spot.place.key} style={[styles.line, { gap: PLOT.gap * scale }]}>
+                    {lots.map(({ spot: { place, joined, leaving }, span }, index) => (
+                      <Plot key={place.key} place={place} span={span} rows={rows} joined={joined && index > 0} alone={title === ""} hands={crews.get(placeKey(place.hostId, place.id)) ?? NOBODY}
+                        facts={factsOf(id).workspaces.get(place.id)} errands={errands.get(placeKey(place.hostId, place.id))}
+                        scale={scale} now={now} time={time} season={season} ink={ink} t={t} scene={game.scene} onOpen={away.has(id) ? null : open} onPacked={leaving ? packed : null} />
+                    ))}
+                    {free > 0 && dug && <Free seed={seedOf(lots[0]!.spot.place.id)} span={free} rows={rows} scale={scale} time={time} season={season} scene={game.scene} />}
+                  </View>
+                ))}
+              </View>
+            ))}
           </View>
-          {regions.map(([id, lands]) => (
-            <View key={id} style={styles.region}>
-              {regions.length > 1 && (
-                <Plate ink={ink} style={styles.sign}>
-                  <Words ink={ink} style={styles.strong}>{away.has(id) ? `${nameOf(id)} · ${t("offline")}` : nameOf(id)}</Words>
-                </Plate>
-              )}
-              {lands.map(({ key, title, spots }) => (
-                <View key={key} style={[styles.land, { borderColor: ink.line }, land]}>
-                  {title !== "" && <Plate ink={ink} style={[styles.sign, styles.project]}><Words ink={ink} small lines={1}>{title}</Words></Plate>}
-                  {linesOf(spots, agentsAt, per).map(({ lots, rows, free }) => (
-                    <View key={lots[0]!.spot.place.key} style={[styles.line, { gap: PLOT.gap * scale }]}>
-                      {lots.map(({ spot: { place, joined, leaving }, span }, index) => (
-                        <Plot key={place.key} place={place} span={span} rows={rows} joined={joined && index > 0} alone={title === ""} hands={crews.get(placeKey(place.hostId, place.id)) ?? NOBODY}
-                          facts={factsOf(id).workspaces.get(place.id)} errands={errands.get(placeKey(place.hostId, place.id))}
-                          scale={scale} now={now} time={time} season={season} ink={ink} t={t} scene={game.scene} onOpen={away.has(id) ? null : open} onPacked={leaving ? packed : null} />
-                      ))}
-                      {free > 0 && dug && <Free seed={seedOf(lots[0]!.spot.place.id)} span={free} rows={rows} scale={scale} time={time} season={season} scene={game.scene} />}
-                    </View>
-                  ))}
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>}
-      </ScrollView>
-    </View>
+        ))}
+      </View>}
+    </Page>
   );
 }
 
@@ -212,8 +204,6 @@ function Free({ seed, span, rows, scale, scene, time, season }: { seed: number; 
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  page: { flexGrow: 1 },
   top: { flexDirection: "row", alignItems: "flex-end", gap: 24 },
   yard: { flex: 1, minWidth: 0 },
   regions: { gap: 24, alignSelf: "center" },

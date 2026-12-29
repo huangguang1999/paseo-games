@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from "react";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { SettingsAction, SettingsCard, SettingsSection, SettingsSwitch } from "@getpaseo/plugin/client/ui";
+import { useStore } from "../store";
 import { keptSounds } from "../web/device";
 import { soundOf, type SoundKind } from "./sound";
 import { useWords } from "./words";
@@ -9,7 +9,7 @@ const KINDS: readonly SoundKind[] = ["permission", "finished", "error"];
 
 export function SoundSettings({ client }: { client: PluginClientContext }) {
   const t = useWords();
-  const on = useSyncExternalStore(keptSounds.subscribe, keptSounds.read, keptSounds.read) === "on";
+  const on = useStore(keptSounds) === "on";
   return (
     <SettingsSection title={t("sounds")}>
       <SettingsCard>

@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { dayLedger, type DayLedger } from "../../shared/daily";
+import { dayLedger, localDay, type DayLedger } from "../../shared/daily";
 
 const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const stored = z.object({ since: dateKey.nullable(), days: z.record(dateKey, dayLedger.omit({ date: true })) });
@@ -13,12 +13,6 @@ export interface LedgerView { since: string | null; today: string; days: DayLedg
 
 const EMPTY: Stored = { since: null, days: {} };
 const blank = (): StoredDay => ({ completed: 0, failed: 0, added: 0, removed: 0, outputTokens: 0, agents: 0, archived: 0, providers: {} });
-const pad = (value: number) => String(value).padStart(2, "0");
-
-export function localDay(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 export function addDay(state: Stored, date: string, delta: LedgerDelta): Stored {
   const previous = state.days[date] ?? blank();
   const { provider, ...numbers } = delta;

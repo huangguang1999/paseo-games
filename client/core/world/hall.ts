@@ -1,4 +1,5 @@
 import type { Archived } from "../../../shared/archive";
+import { grouped } from "../../../shared/grouped";
 import { cabinetWidth, HALL, type Cabinet } from "../game";
 
 /** How archived places stand in the hall. */
@@ -21,23 +22,13 @@ const GAP = 8;
 /** Before the first cabinet and behind the last; a phone has no room to spare. */
 const edgeOf = (width: number) => (width < 240 ? 4 : 10);
 
-function byProject(archived: readonly Archived[]): ReadonlyMap<string | null, readonly Archived[]> {
-  const projects = new Map<string | null, Archived[]>();
-  for (const place of archived) {
-    const places = projects.get(place.projectId);
-    if (places) places.push(place);
-    else projects.set(place.projectId, [place]);
-  }
-  return projects;
-}
-
 /** Fills the floors in the order things were archived: first the project with the latest one, and in it the latest first. */
 export function floorsOf(archived: readonly Archived[], width: number): readonly Floor[] {
   const edge = edgeOf(width);
   const most = Math.max(FEWEST_COLUMNS, Math.floor((width - edge * 2 - HALL.side * 2) / HALL.cell));
   const floors: Array<{ cases: Case[]; shelves: number }> = [];
   let x = width;
-  for (const [projectId, all] of byProject(archived)) {
+  for (const [projectId, all] of grouped(archived, (place) => place.projectId)) {
     const columns = Math.min(most, Math.max(FEWEST_COLUMNS, all.length));
     for (let from = 0; from < all.length; from += columns * MOST_SHELVES) {
       const places = all.slice(from, from + columns * MOST_SHELVES);

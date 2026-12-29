@@ -1,3 +1,5 @@
+import { base64Of } from "../picture/base64";
+
 export type SoundKind = "permission" | "finished" | "error";
 
 /** An agent or a workspace, and why it waits for the reader, if it does. */
@@ -21,73 +23,35 @@ export function hearAttention(callers: readonly Caller[], held: Hearing, now: nu
   return { hearing: { reasons: new Map(callers.map(({ id, reason }) => [id, reason])), lastPlayed: cue ? now : held.lastPlayed }, cue };
 }
 
-interface Tone { frequency: number; seconds: number }
-
-const MELODIES: Readonly<Record<SoundKind, readonly Tone[]>> = {
-  permission: [{ frequency: 494, seconds: 0.16 }, { frequency: 622, seconds: 0.2 }],
-  finished: [{ frequency: 440, seconds: 0.11 }, { frequency: 554, seconds: 0.11 }, { frequency: 698, seconds: 0.18 }],
-  error: [{ frequency: 220, seconds: 0.18 }, { frequency: 165, seconds: 0.24 }],
+/** Tones by their frequency and how many seconds they last. */
+const MELODIES: Readonly<Record<SoundKind, ReadonlyArray<readonly [number, number]>>> = {
+  permission: [[494, 0.16], [622, 0.2]], finished: [[440, 0.11], [554, 0.11], [698, 0.18]], error: [[220, 0.18], [165, 0.24]],
 };
 
 export const SAMPLE_RATE = 11025;
 const AMPLITUDE = 48;
 
-function ascii(view: DataView, at: number, text: string): void {
-  for (let index = 0; index < text.length; index += 1) view.setUint8(at + index, text.charCodeAt(index));
+/** Each tone a soft triangle, faded in and out. */
+function samplesOf(kind: SoundKind): readonly number[] {
+  const fade = Math.round(0.012 * SAMPLE_RATE);
+  return MELODIES[kind].flatMap(([frequency, seconds]) => {
+    const length = Math.round(seconds * SAMPLE_RATE);
+    return Array.from({ length }, (_, at) => {
+      const triangle = 2 / Math.PI * Math.asin(Math.sin(2 * Math.PI * frequency * at / SAMPLE_RATE));
+      return Math.round(128 + AMPLITUDE * triangle * Math.max(0, Math.min(1, at / fade, (length - at - 1) / fade)));
+    });
+  });
 }
 
-function samplesOf(kind: SoundKind): Uint8Array {
-  const tones = MELODIES[kind];
-  const samples = new Uint8Array(tones.reduce((sum, tone) => sum + Math.round(tone.seconds * SAMPLE_RATE), 0));
-  let at = 0;
-  for (const tone of tones) {
-    const length = Math.round(tone.seconds * SAMPLE_RATE);
-    const fade = Math.round(0.012 * SAMPLE_RATE);
-    for (let index = 0; index < length; index += 1) {
-      const phase = 2 * Math.PI * tone.frequency * index / SAMPLE_RATE;
-      const triangle = 2 / Math.PI * Math.asin(Math.sin(phase));
-      const envelope = Math.min(1, index / fade, (length - index - 1) / fade);
-      samples[at + index] = Math.round(128 + AMPLITUDE * triangle * Math.max(0, envelope));
-    }
-    at += length;
-  }
-  return samples;
-}
-
+/** One channel of single bytes behind the header every player knows. */
 export function wavOf(kind: SoundKind): Uint8Array {
   const samples = samplesOf(kind);
-  const bytes = new Uint8Array(44 + samples.length);
-  const view = new DataView(bytes.buffer);
-  ascii(view, 0, "RIFF");
-  view.setUint32(4, bytes.length - 8, true);
-  ascii(view, 8, "WAVE");
-  ascii(view, 12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, SAMPLE_RATE, true);
-  view.setUint32(28, SAMPLE_RATE, true);
-  view.setUint16(32, 1, true);
-  view.setUint16(34, 8, true);
-  ascii(view, 36, "data");
-  view.setUint32(40, samples.length, true);
-  bytes.set(samples, 44);
-  return bytes;
-}
-
-const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-export function base64Of(bytes: Uint8Array): string {
-  let text = "";
-  for (let at = 0; at < bytes.length; at += 3) {
-    const a = bytes[at]!;
-    const b = bytes[at + 1];
-    const c = bytes[at + 2];
-    text += BASE64[a >> 2]! + BASE64[((a & 3) << 4) | ((b ?? 0) >> 4)]!;
-    text += b === undefined ? "=" : BASE64[((b & 15) << 2) | ((c ?? 0) >> 6)]!;
-    text += c === undefined ? "=" : BASE64[c & 63]!;
-  }
-  return text;
+  const text = (name: string) => [...name].map((letter) => letter.charCodeAt(0));
+  const four = (value: number) => [value & 255, (value >> 8) & 255, (value >> 16) & 255, value >>> 24];
+  return Uint8Array.from([
+    ...text("RIFF"), ...four(36 + samples.length), ...text("WAVEfmt "), ...four(16), 1, 0, 1, 0, ...four(SAMPLE_RATE), ...four(SAMPLE_RATE), 1, 0, 8, 0,
+    ...text("data"), ...four(samples.length), ...samples,
+  ]);
 }
 
 export function soundOf(kind: SoundKind): { base64: string; mimeType: "audio/wav" } {

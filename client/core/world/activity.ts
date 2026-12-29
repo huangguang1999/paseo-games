@@ -51,10 +51,10 @@ export interface Doing {
 }
 
 export const IDLE: Doing = { action: null, asleep: false, tasks: null, failures: 0, failure: null };
-const NOTHING: ReadonlyMap<string, Doing> = new Map();
-const NO_QUEUED: ReadonlyMap<string, number> = new Map();
+const NOTHING = new Map<string, never>();
 const FAILURE_LIMIT = 120;
-const REWRITES = new Set(["subscription_restored", "replacement", "rewind"]);
+/** Events after which the timeline is read again. */
+export const REWRITES = new Set(["subscription_restored", "replacement", "rewind"]);
 const TRACKED = new Set(["compaction", "todo", "user_message", "provider_switch"]);
 
 /** Call ids already counted in `Doing`'s current failure streak, kept off `Doing` so spread and equality stay plain. */
@@ -174,19 +174,19 @@ export function followDoing(api: Pick<PaseoApi, "agents">, agentId: string, chan
   };
 }
 
-/** What each of these agents is doing, followed live. `ids` is joined by spaces so an equal list asks nothing again. */
-export function useDoings(hostId: string, ids: string): ReadonlyMap<string, Doing> {
-  const [doings, setDoings] = useState(NOTHING);
+/** What `follow` tells of each of these agents. `ids` is joined by spaces so an equal list asks nothing again. */
+function useFollowed<Value>(follow: (api: PaseoApi, agentId: string, changed: (value: Value) => void) => () => void, hostId: string, ids: string): ReadonlyMap<string, Value> {
+  const [held, setHeld] = useState<ReadonlyMap<string, Value>>(NOTHING);
   useEffect(() => {
     const api = ids ? borrowApi(hostId) : null;
     if (!api) return;
-    const stops = ids.split(" ").map((id) => followDoing(api, id, (doing) => setDoings((held) => new Map(held).set(id, doing))));
+    const stops = ids.split(" ").map((id) => follow(api, id, (value) => setHeld((last) => new Map(last).set(id, value))));
     return () => {
       for (const stop of stops) stop();
-      setDoings(NOTHING);
+      setHeld(NOTHING);
     };
-  }, [hostId, ids]);
-  return doings;
+  }, [follow, hostId, ids]);
+  return held;
 }
 
 /** Follows how many messages wait in an agent's queue; hosts that lack the queue leave it at zero. */
@@ -208,17 +208,7 @@ export function followQueued(api: Pick<PaseoApi, "agents">, agentId: string, cha
   }
 }
 
+/** What each of these agents is doing, followed live. */
+export const useDoings = (hostId: string, ids: string) => useFollowed(followDoing, hostId, ids);
 /** How many messages wait in each of these agents' queues, followed live. */
-export function useQueued(hostId: string, ids: string): ReadonlyMap<string, number> {
-  const [queued, setQueued] = useState(NO_QUEUED);
-  useEffect(() => {
-    const api = ids ? borrowApi(hostId) : null;
-    if (!api) return;
-    const stops = ids.split(" ").map((id) => followQueued(api, id, (count) => setQueued((held) => new Map(held).set(id, count))));
-    return () => {
-      for (const stop of stops) stop();
-      setQueued(NO_QUEUED);
-    };
-  }, [hostId, ids]);
-  return queued;
-}
+export const useQueued = (hostId: string, ids: string) => useFollowed(followQueued, hostId, ids);

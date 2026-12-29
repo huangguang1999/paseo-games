@@ -28,7 +28,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run -s typecheck && npm run -s test",
-    "assets": "node scripts/assets.mjs",
     "preview": "esbuild scripts/preview.ts --bundle --platform=node --format=esm --log-level=warning --outfile=preview/preview.mjs && node preview/preview.mjs",
     "icon": "esbuild scripts/icon.ts --bundle --platform=node --format=esm --log-level=warning --outfile=preview/icon.mjs && node preview/icon.mjs"
   },

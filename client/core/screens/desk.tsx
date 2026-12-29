@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { PaseoApi, PaseoArchiveWarning } from "../world/paseo";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { useAgent, useAgents, useHosts, useRpc, useWorkspace, useWorkspaces, type AgentRef, type PluginScreenProps, type WorkspaceRef } from "@getpaseo/plugin/client";
-import { Icon, Markdown, Modal, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, Markdown, Modal, useToast } from "@getpaseo/plugin/client/ui";
 import { canReadRpc, READ_LIMIT, readRpc } from "../../../shared/read";
 import { PACK_STEPS, PLANT, plotHeight, plotRows, plotSpan, plotWidth, type Scene, type Time } from "../game";
 import { useGame } from "../look-store";
 import { Picture, PlayedOnce } from "../picture/picture";
 import type { Raster } from "../picture/raster";
 import { lasted, lossText, useText, type T } from "../strings";
-import { Plate, PlateButton, useInk, useSeason, Words, type Ink } from "../ui";
+import { columnOf, Page, Plate, PlateButton, useInk, useSeason, Words, type Ink } from "../ui";
 import { archiveWorkspace } from "../world/archive";
 import { useLastReply } from "../world/last-reply";
 import { notePacked } from "../world/estates";
@@ -59,29 +59,28 @@ export function DeskScreen({ theme, layout, host, navigation }: PluginScreenProp
   const open = useCallback((ref: WorkspaceRef) => openWorkspace?.({ workspaceId: ref.id, serverId: ref.hostId }), [openWorkspace]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, { padding: layout.compact ? 12 : 24 }]}>
-        {groups.length === 0 && <Words ink={ink} color={ink.muted}>{t("nothingToReview")}</Words>}
-        {groups.map((group) => (
-          <View key={group.key} style={styles.group}>
-            <Words ink={ink} color={ink.muted}>{`${t(`waits.${Number(group.key) as WaitStep}`)} · ${group.items.length}`}</Words>
-            {group.items.map((ref) => {
-              const key = placeKey(ref.hostId, ref.id);
-              return (
-                <Row key={ref.key} place={ref} hands={crews.get(key) ?? NOBODY} compact={layout.compact} now={now} time={time} ink={ink} t={t} scene={scene}
-                  hostName={hosts.length > 1 ? hosts.find((each) => each.serverId === ref.hostId)?.label ?? "" : ""}
-                  spokesman={spokesmen.get(key) ?? null}
-                  // Marking goes through this plugin's server, which reaches its own daemon only.
-                  unread={canRead && ref.hostId === host.id ? unreadAt.get(key) ?? null : null}
-                  onOpen={away.has(ref.hostId) ? null : open} away={away.has(ref.hostId)} onStopped={setStopped} onShipped={ship} />
-              );
-            })}
-          </View>
-        ))}
-      </ScrollView>
+    <Page theme={theme} style={columnOf(layout.compact)} over={<>
       {shipment && <Shipment key={shipment.key} place={shipment.place} scene={scene} time={time} onDone={shipped} />}
       {stopped && <LossDialog key={stopped.workspace.key} {...stopped} ink={ink} t={t} onShipped={ship} onClose={() => setStopped(null)} />}
-    </View>
+    </>}>
+      {groups.length === 0 && <Words ink={ink} color={ink.muted}>{t("nothingToReview")}</Words>}
+      {groups.map((group) => (
+        <View key={group.key} style={styles.group}>
+          <Words ink={ink} color={ink.muted}>{`${t(`waits.${Number(group.key) as WaitStep}`)} · ${group.items.length}`}</Words>
+          {group.items.map((ref) => {
+            const key = placeKey(ref.hostId, ref.id);
+            return (
+              <Row key={ref.key} place={ref} hands={crews.get(key) ?? NOBODY} compact={layout.compact} now={now} time={time} ink={ink} t={t} scene={scene}
+                hostName={hosts.length > 1 ? hosts.find((each) => each.serverId === ref.hostId)?.label ?? "" : ""}
+                spokesman={spokesmen.get(key) ?? null}
+                // Marking goes through this plugin's server, which reaches its own daemon only.
+                unread={canRead && ref.hostId === host.id ? unreadAt.get(key) ?? null : null}
+                onOpen={away.has(ref.hostId) ? null : open} away={away.has(ref.hostId)} onStopped={setStopped} onShipped={ship} />
+            );
+          })}
+        </View>
+      ))}
+    </Page>
   );
 }
 
@@ -236,8 +235,6 @@ function LossDialog({ workspace: ref, place, losses, ink, t, onShipped, onClose 
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  page: { flexGrow: 1, gap: 24, width: "100%", maxWidth: 1040, alignSelf: "center" },
   group: { gap: 10 },
   row: { paddingHorizontal: 12, paddingVertical: 8 },
   line: { flexDirection: "row", alignItems: "center", gap: 12 },

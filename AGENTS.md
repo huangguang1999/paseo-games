@@ -15,9 +15,9 @@ A Paseo plugin that draws your workspaces and agents as a pixel game. It runs on
 | `client/core/web/` | The only code that may touch the browser (`document`, `window`, canvas, `localStorage`). |
 | `client/games/<id>/` | One game: looks, words, icons, sprites, and the scene, one file per thing it paints. |
 | `client/games.ts` | The list of games. |
-| `server/`, `shared/` | The daemon side, and the RPC contracts both sides use. |
-| `scripts/` | `assets.mjs` packs the pixel font into the server's bundle; `preview.ts` paints every scene to PNG files; `icon.ts` paints the plugin's icon. |
-| `assets/` | The pixel font, the icon, and the screenshots that `paseo-plugin.json` lists. |
+| `server/`, `shared/` | The daemon side, and what both sides use: the RPC contracts and a few plain functions. |
+| `scripts/` | `preview.ts` paints every scene to PNG files; `icon.ts` paints the plugin's icon. |
+| `assets/` | The icon and the screenshots that `paseo-plugin.json` lists. The pixel font is in `server/fonts/`. |
 | `test/` | `games.test.ts` checks every listed game against the same rules. |
 
 Dependencies point one way: games know the core, the core never names a game.
@@ -55,7 +55,6 @@ Dependencies point one way: games know the core, the core never names a game.
 
 ```bash
 npm run check    # types and tests
-npm run assets   # after changing the font
 npm run icon     # after changing scripts/icon.ts
 npm run preview  # paints every state into preview/, to look at after changing a drawing
 ```

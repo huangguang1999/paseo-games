@@ -1,11 +1,12 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { useMemo, type ReactNode } from "react";
+import { Platform, Pressable, StyleSheet, Text, View, type ScrollViewProps, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginIcon } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { Look, Season } from "./game";
 import { useLook, wornUnder } from "./look-store";
 import { drawnIcon } from "./skin/icon-svg";
+import { useStore } from "./store";
 import { keptSeason, seasonAt } from "./web/device";
 import { STATE_ICONS, type PlaceState } from "./world/place";
 import { useMinute } from "./world/use-world";
@@ -26,9 +27,9 @@ export function useLookUnder(theme: PluginTheme): Look | null {
 }
 
 /** Phones keep no choice, so there nothing can change it. */
-const followSeason = Platform.OS === "web" ? keptSeason.subscribe : () => () => {};
+const season = Platform.OS === "web" ? keptSeason : { ...keptSeason, subscribe: () => () => {} };
 export function useSeason(): Season {
-  useSyncExternalStore(followSeason, keptSeason.read, keptSeason.read);
+  useStore(season);
   return seasonAt(new Date(useMinute()));
 }
 
@@ -48,6 +49,19 @@ export function useInk(theme: PluginTheme): Ink {
 export function StateIcon({ state, ink }: { state: PlaceState; ink: Ink }) {
   return <Icon icon={ink.icon(STATE_ICONS[state])} size={16} color={ink.muted} />;
 }
+
+/** A page of the plugin's own, which scrolls as a whole. What stands `over` it stays where it is. */
+export function Page({ theme, style, over, children, ...scroll }: { theme: PluginTheme; style?: StyleProp<ViewStyle>; over?: ReactNode; children?: ReactNode } & Pick<ScrollViewProps, "onScroll" | "scrollEventThrottle">) {
+  return (
+    <View style={[styles.fill, { backgroundColor: theme.colors.surface0 }]}>
+      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, style]} {...scroll}>{children}</ScrollView>
+      {over}
+    </View>
+  );
+}
+
+/** The content of a page that is a column of rows. */
+export const columnOf = (compact: boolean): ViewStyle => ({ gap: 24, width: "100%", maxWidth: 1040, alignSelf: "center", padding: compact ? 12 : 24 });
 
 export function Plate({ ink, style, children }: { ink: Ink; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   return <View {...PLATE} style={[styles.plate, { backgroundColor: ink.paper, borderColor: ink.line }, style]}>{children}</View>;
@@ -72,6 +86,8 @@ export function Words({ ink, small = false, color, lines, style, children }: {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  page: { flexGrow: 1 },
   plate: { borderWidth: 1 },
   button: { paddingHorizontal: 10, minHeight: 28, justifyContent: "center" },
 });

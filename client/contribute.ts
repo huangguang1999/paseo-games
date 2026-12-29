@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { Platform } from "react-native";
 import type { PluginClientContext, PluginText } from "@getpaseo/plugin/client";
-import { assetRpc } from "../shared/assets";
+import { fontRpc } from "../shared/font";
 import { contributeChat } from "./core/chat";
 import { contributeDaily, LEDGER_SCREEN } from "./core/daily";
 import { lookOf, themeOf, type Game } from "./core/game";
@@ -30,7 +30,7 @@ export function contributeGames(client: PluginClientContext): () => void {
     keepPace();
     stops.push(client.addSettingsScreen({ id: "look", title: messages.message("settings"), icon: "Palette", Component: () => createElement(SettingsScreen, { client }) }));
   }
-  stops.push(installPage({ games: GAMES, loadAsset: (asset) => client.rpc(assetRpc, { asset }), onWorn: setWorn }));
+  stops.push(installPage({ games: GAMES, loadFont: () => client.rpc(fontRpc, {}), onWorn: setWorn }));
   return () => { for (const stop of stops.reverse()) void stop(); };
 }
 

@@ -1,4 +1,5 @@
 import type { Group, WorkspaceRef } from "@getpaseo/plugin/client";
+import { grouped } from "../../../shared/grouped";
 import { plotRows, plotSpan } from "../game";
 
 /** How the places of each project stand on the map. */
@@ -22,13 +23,14 @@ export interface Estate {
 export function alongRoads(places: readonly WorkspaceRef[], sources: ReadonlyMap<string, string>): Spot[] {
   const here = new Map(places.map((place) => [place.key, place]));
   const sourceOf = (place: WorkspaceRef) => here.get(sources.get(place.key) ?? "");
+  const startedBy = grouped(places, sourceOf);
   const spots: Spot[] = [];
   const placed = new Set<string>();
   const put = (place: WorkspaceRef, joined: boolean) => {
     if (placed.has(place.key)) return;
     placed.add(place.key);
     spots.push({ place, joined, leaving: false });
-    for (const next of places) if (sourceOf(next) === place) put(next, true);
+    for (const next of startedBy.get(place) ?? []) put(next, true);
   };
   for (const place of places) {
     if (placed.has(place.key)) continue;

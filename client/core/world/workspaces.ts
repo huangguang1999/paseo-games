@@ -1,5 +1,6 @@
 import type { GroupKey } from "@getpaseo/plugin/client";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
+import { grouped } from "../../../shared/grouped";
 import { seedOf } from "../picture/dice";
 import { NO_FACTS, type WorkspaceFacts } from "./facts";
 import { kindOf, placeState, stateRank, waitStep, works, type Errands, type Place, type PlaceState, type Stage, type Worker } from "./place";
@@ -116,14 +117,7 @@ function homesOf(hands: readonly Hand[]): ReadonlyMap<string, string> {
 }
 
 export function byPlace(hands: readonly Hand[]): ReadonlyMap<string, readonly Hand[]> {
-  const places = new Map<string, Hand[]>();
-  for (const hand of hands) {
-    const key = placeKey(hand.hostId, hand.workspaceId);
-    const list = places.get(key);
-    if (list) list.push(hand);
-    else places.set(key, [hand]);
-  }
-  return places;
+  return grouped(hands, (hand) => placeKey(hand.hostId, hand.workspaceId));
 }
 
 const NO_ERRANDS: Errands = { out: 0, home: 0 };

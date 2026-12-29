@@ -4,7 +4,7 @@ Paseo Games is under the MIT license (see `LICENSE`). These parts come from othe
 
 ## Fusion Pixel Font
 
-`assets/fonts/fusion-pixel-12px.woff2` is Fusion Pixel 12px, under the SIL Open Font License 1.1. The license is in `assets/fonts/fusion-pixel-OFL.txt`.
+`server/fonts/fusion-pixel-12px.woff2` is Fusion Pixel 12px, under the SIL Open Font License 1.1. The license is in `server/fonts/fusion-pixel-OFL.txt`.
 
 ## better-paseo
 

@@ -1,6 +1,9 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+export const two = (value: number) => String(value).padStart(2, "0");
+export const localDay = (date: Date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+
 const schedule = z.object({
   id: z.string(),
   name: z.string(),
