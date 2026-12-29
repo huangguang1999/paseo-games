@@ -18,7 +18,7 @@ import { readArchive } from "../server/archive";
 import type { HostDaemon } from "../server/daemon";
 import { addDay } from "../server/daily/ledger";
 import { changesOf } from "../shared/changes";
-import { always, estates, place, refOf, SEASONS, TIMES, worker } from "./arbitrary";
+import { always, always10, estates, place, refOf, SEASONS, TIMES, worker } from "./arbitrary";
 
 /** What holds for whatever Paseo hands over: the bugs that were fixed, and what the code takes for granted without saying so. */
 
@@ -88,9 +88,12 @@ describe("a raster", () => {
     fc.tuple(fc.constantFrom("clear" as const, "haze" as const), fc.boolean()),
   );
 
-  it("holds what drawing it dot by dot would give", () => always(fc.nat(20), fc.nat(20), fc.array(step, { maxLength: 12 }), (width, height, steps) => {
+  // Mist at night is rare among the steps, and has to be drawn in to be seen.
+  const light = fc.subarray([["clear", true], ["haze", true]] as const);
+
+  it("holds what drawing it dot by dot would give", () => always10(fc.nat(20), fc.nat(20), light, fc.array(step, { maxLength: 12 }), (width, height, before, steps) => {
     const [raster, slow] = [createRaster(width, height), slowRaster(width, height)];
-    for (const [name, ...args] of steps) for (const one of [raster, slow]) (one[name] as (...rest: unknown[]) => void)(...args);
+    for (const [name, ...args] of [...before, ...steps]) for (const one of [raster, slow]) (one[name] as (...rest: unknown[]) => void)(...args);
     expect([...raster.data]).toEqual(slow.data());
   }));
 });

@@ -13,7 +13,7 @@ import { showStrip, startStrip, type StripInfo } from "../client/core/web/strip"
 import { setGames } from "../client/core/look-store";
 import { GAMES } from "../client/games";
 import type { Archived } from "../shared/archive";
-import { always } from "./arbitrary";
+import { always, always10 } from "./arbitrary";
 import { aPlace, aWorker } from "./helpers";
 
 /** What went wrong on the page before, in a page with sizes of our own: nothing here lays anything out. */
@@ -153,7 +153,7 @@ describe("the strip beside the tabs", () => {
       fc.record({ kind: fc.constant("info" as const), next: fc.constantFrom(null, info(), info({ key: "b" }), info({ pictured: false }), info({ reader: false }), info({ awaited: { asks: true, working: [] } })) }),
       fc.record({ kind: fc.constant("figure" as const) }),
     );
-    return always(fc.array(event, { maxLength: 12 }), (events) => {
+    return always10(fc.array(event, { maxLength: 12 }), (events) => {
       vi.useFakeTimers();
       Object.assign(page, { free: 900, buttons: 0 });
       build();

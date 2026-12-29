@@ -10,14 +10,13 @@ import type { Estate } from "../client/core/world/estates";
 fc.configureGlobal({ numRuns: Number(process.env.RUNS ?? 100), defaultSizeToMaxWhenMaxSpecified: true });
 
 type Values = [unknown, ...unknown[]];
+const checked = (times: number) => <Ts extends Values>(...property: Parameters<typeof fc.property<Ts>>): Promise<void> =>
+  fc.assert(fc.property<Ts>(...property), { numRuns: fc.readConfigureGlobal().numRuns! * times });
 /** Checks a property on many cases. Return the promise from the test: one that is dropped checks nothing. */
-export function always<Ts extends Values>(...property: Parameters<typeof fc.property<Ts>>): Promise<void> {
-  return fc.assert(fc.property<Ts>(...property));
-}
-/** The same on ten times as many, for what goes wrong in a rare order only. */
-export function always10<Ts extends Values>(...property: Parameters<typeof fc.property<Ts>>): Promise<void> {
-  return fc.assert(fc.property<Ts>(...property), { numRuns: fc.readConfigureGlobal().numRuns! * 10 });
-}
+export const always = checked(1);
+/** The same on more, for what goes wrong in a rare order only: a bug put back has to be noticed every time. */
+export const always10 = checked(10);
+export const always50 = checked(50);
 
 export const TIMES: readonly Time[] = ["day", "night"];
 export const SEASONS: readonly Season[] = ["spring", "summer", "autumn", "winter"];

@@ -4,7 +4,7 @@ import type { TurnState } from "../client/core/chat/turn";
 import { followTurn } from "../client/core/chat/use-turn";
 import { followDoing, IDLE, type Doing } from "../client/core/world/activity";
 import { followFacts, type HostFacts } from "../client/core/world/facts";
-import { always10 } from "./arbitrary";
+import { always10, always50 } from "./arbitrary";
 
 /**
  * Whoever follows something from Paseo ends up where a late comer begins, however the news and the answers
@@ -133,7 +133,7 @@ describe("an agent followed from the start", () => {
     return compare(all, happen, at, (changed: (doing: Doing) => void) => followDoing({ agents: { ref: () => ({ timeline }) } } as never, "a", changed), (doing) => doing ?? IDLE);
   }));
 
-  it("is in the same turn", () => always10(told, (all) => {
+  it("is in the same turn", () => always50(told, (all) => {
     const { at, happen, timeline } = agent();
     return compare(all, happen, at, (changed: (turn: TurnState) => void) => followTurn(timeline as never, changed), (turn) => turn && [turn.id, turn.running, turn.calls, turn.outputTokens]);
   }));
