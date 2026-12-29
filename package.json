@@ -29,7 +29,8 @@
     "test": "vitest run",
     "check": "npm run -s typecheck && npm run -s test",
     "preview": "esbuild scripts/preview.ts --bundle --platform=node --format=esm --log-level=warning --outfile=preview/preview.mjs && node preview/preview.mjs",
-    "icon": "esbuild scripts/icon.ts --bundle --platform=node --format=esm --log-level=warning --outfile=preview/icon.mjs && node preview/icon.mjs"
+    "icon": "esbuild scripts/icon.ts --bundle --platform=node --format=esm --log-level=warning --outfile=preview/icon.mjs && node preview/icon.mjs",
+    "prove": "esbuild scripts/prove.ts --bundle --platform=node --format=esm --log-level=warning --outfile=preview/prove.mjs && node preview/prove.mjs | uv run --no-project --with z3-solver scripts/prove.py"
   },
   "devDependencies": {
     "@getpaseo/client": "0.22.4",

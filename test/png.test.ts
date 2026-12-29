@@ -1,8 +1,10 @@
 import { crc32, inflateSync } from "node:zlib";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { pngUri } from "../client/core/picture/png";
+import { MOST_COLORS, pngUri } from "../client/core/picture/png";
 import { createRaster, type Raster } from "../client/core/picture/raster";
 import { GAMES } from "../client/games";
+import { always } from "./arbitrary";
 import { aPlace, aWorker, plotRaster } from "./helpers";
 
 /** Reads a PNG as strictly as a phone may: every check has to be right. */
@@ -42,19 +44,33 @@ function enlarged({ width, height, data }: Raster, times: number): Uint8Array {
 }
 
 describe("pictures for phones", () => {
-  it.each([1, 2, 3, 5, 6])("keeps every dot of a noisy picture at %i times its size", (times) => {
-    const raster = createRaster(23, 9);
-    for (let at = 0; at < raster.data.length; at += 1) raster.data[at] = (at * at * 31 + at * 7) % (at % 5 === 0 ? 1 : 256);
+  /** A picture by the numbers of its colours; 0 is clear. */
+  const numbered = (width: number, numbers: readonly number[]) => {
+    const raster = createRaster(width, numbers.length / width);
+    numbers.forEach((number, at) => raster.data.set(number === 0 ? [0, 0, 0, 0] : [number, 255 - number, 7, 255], at * 4));
+    return raster;
+  };
+  const survives = (raster: Raster, times: number) => {
     const png = readPng(pngUri(raster, times));
-    expect([png.width, png.height]).toEqual([23 * times, 9 * times]);
+    expect([png.width, png.height]).toEqual([raster.width * times, raster.height * times]);
     expect(Buffer.compare(png.pixels, enlarged(raster, times))).toBe(0);
+  };
+
+  it.each([1, 2, 3, 5, 6])("writes every step from one colour to another at %i times its size", (times) => {
+    // First each colour in turn, then from the first to each and back.
+    const colors = Array.from({ length: MOST_COLORS }, (_, number) => number);
+    survives(numbered(MOST_COLORS * 2, [...colors.flatMap((each) => [each, each]), ...colors.flatMap((each) => [0, each])]), times);
   });
+
+  const picture = fc.tuple(fc.integer({ min: 1, max: 40 }), fc.integer({ min: 1, max: 12 }), fc.constantFrom(1, 3, MOST_COLORS - 1))
+    .chain(([width, height, colors]) => fc.array(fc.nat(colors), { minLength: width * height, maxLength: width * height }).map((numbers) => numbered(width, numbers)));
+  it("keeps every dot of any picture", () => always(picture, fc.integer({ min: 1, max: 6 }), survives));
 
   it("writes runs of every length", () => {
     for (let width = 1; width <= 300; width += 1) {
       const raster = createRaster(width, 1);
       raster.data[width * 4 - 1] = 9;
-      expect(Buffer.compare(readPng(pngUri(raster, 1)).pixels, enlarged(raster, 1))).toBe(0);
+      survives(raster, 1);
     }
   });
 

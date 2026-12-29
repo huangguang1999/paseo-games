@@ -16,9 +16,9 @@ A Paseo plugin that draws your workspaces and agents as a pixel game. It runs on
 | `client/games/<id>/` | One game: looks, words, icons, sprites, and the scene, one file per thing it paints. |
 | `client/games.ts` | The list of games. |
 | `server/`, `shared/` | The daemon side, and what both sides use: the RPC contracts and a few plain functions. |
-| `scripts/` | `preview.ts` paints every scene to PNG files; `icon.ts` paints the plugin's icon. |
+| `scripts/` | `preview.ts` paints every scene to PNG files; `icon.ts` paints the plugin's icon; `prove.py` proves that the layouts fit. |
 | `assets/` | The icon and the screenshots that `paseo-plugin.json` lists. The pixel font is in `server/fonts/`. |
-| `test/` | `games.test.ts` checks every listed game against the same rules. |
+| `test/` | `games.test.ts` checks every listed game against the same rules; `properties.test.ts` checks what must hold for whatever Paseo hands over. |
 
 Dependencies point one way: games know the core, the core never names a game.
 
@@ -33,7 +33,7 @@ Dependencies point one way: games know the core, the core never names a game.
 - Page elements move by `transform` with `steps()` only. Canvases move through `client/core/web/clock.ts`, which stops in a hidden page and for readers who ask for less motion. Phones have no canvas: `Picture` shows them the first tick as a PNG (`client/core/picture/png.ts`), one picture at a time, so painting one must stay quick.
 - Icons that can stand side by side need drawings of their own, even when they are close in meaning: a mark or another colour on the same drawing is enough (`client/core/skin/icon-variants.ts`).
 - Paseo fades text out into the colour it gave a place itself (a folded message, the close button of a tab). A rule that lays another background there sets that fade too, with `fades` in `client/core/skin/skin-css.ts`.
-- Live events alone do not tell what began before the reader came. Follow a timeline as `followDoing` in `client/core/world/activity.ts` does: subscribe, then read the end once, and again after a reconnect.
+- Live events alone do not tell what began before the reader came. Subscribe, then read once, and again after a reconnect, and put what happens in the meantime on top of the answer (`client/core/world/meanwhile.ts`). `test/following.test.ts` lets news and answers cross in every order.
 - A new fact about a workspace goes into `Place` or `Worker`, and every game must show it. `test/games.test.ts` paints each one.
 - A game is one theme. A plugin cannot pick a theme for the reader, so mode, time and season are settings of the plugin that give the same theme other colours and pictures.
 - With the plugin on several connected hosts, the page runs one copy per host. Whatever happens once per page, such as the style sheet or a sound, is done by the first copy to sign up (`client/core/web/`).
@@ -57,6 +57,7 @@ Dependencies point one way: games know the core, the core never names a game.
 npm run check    # types and tests
 npm run icon     # after changing scripts/icon.ts
 npm run preview  # paints every state into preview/, to look at after changing a drawing
+npm run prove    # after changing how plots, cabinets or the strip are laid out; needs uv
 ```
 
 To see it: `paseo plugin install /absolute/path/to/paseo-games`, then `paseo plugin reload paseo-games` after each change, pick the game in Settings → Appearance, and its mode, time and season in the plugin's settings.
