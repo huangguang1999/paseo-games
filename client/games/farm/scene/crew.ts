@@ -27,7 +27,7 @@ export function paintRow(raster: Raster, plot: Place, row: readonly Square[], ti
 }
 
 function raven(raster: Raster, x: number, y: number, tick: number): void {
-  raster.sprite(RAVEN[tick % 14 < 9 ? "stand" : "peck"], x, y, { ...INKS, ...RAVEN_INKS }, { outline: "#8d86ad" });
+  raster.sprite(RAVEN[tick % 14 < 9 ? "stand" : "peck"], x, y, RAVEN_INKS, { outline: "#8d86ad" });
 }
 
 /** Who asks or what failed is not always one of the agents: then it stands at the end of the field. */

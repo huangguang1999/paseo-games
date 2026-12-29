@@ -43,13 +43,16 @@ describe("luck", () => {
 
 /** The picture a raster should hold, dot by dot and without any haste. */
 function slowRaster(width: number, height: number) {
-  let dots = new Map<string, { rgb: number[]; glow: boolean }>();
+  let dots = new Map<string, number[]>();
+  let dark = false;
   const dot = (x: number, y: number, color: string, glow = false) => {
-    if (x >= 0 && y >= 0 && x < width && y < height) dots.set(`${x} ${y}`, { rgb: [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)), glow });
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    const rgb = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+    dots.set(`${x} ${y}`, dark && !glow ? [[0.56, 0], [0.6, 0], [0.74, 22]].map(([by, more], at) => Math.min(255, roundHalfEven(rgb[at]! * by! + more!))) : rgb);
   };
   return {
     dot,
-    clear() { dots = new Map(); },
+    clear(night = false) { [dots, dark] = [new Map(), night]; },
     rect(x: number, y: number, wide: number, high: number, color: string, glow?: boolean) {
       for (let row = 0; row < high; row += 1) for (let column = 0; column < wide; column += 1) dot(x + column, y + row, color, glow);
     },
@@ -62,10 +65,7 @@ function slowRaster(width: number, height: number) {
         else if (outline && [at(dx - 1, dy), at(dx + 1, dy), at(dx, dy - 1), at(dx, dy + 1)].some(Boolean)) dot(x + dx, y + dy, outline);
       }
     },
-    night() {
-      for (const each of dots.values()) if (!each.glow) each.rgb = [[0.56, 0], [0.6, 0], [0.74, 22]].map(([by, more], at) => Math.min(255, Math.max(0, roundHalfEven(each.rgb[at]! * by! + more!))));
-    },
-    data: () => Array.from({ length: width * height }, (_, at) => dots.get(`${at % width} ${Math.floor(at / width)}`)).flatMap((each) => (each ? [...each.rgb, 255] : [0, 0, 0, 0])),
+    data: () => Array.from({ length: width * height }, (_, at) => dots.get(`${at % width} ${Math.floor(at / width)}`)).flatMap((each) => (each ? [...each, 255] : [0, 0, 0, 0])),
   };
 }
 /** As a clamped array rounds. */
@@ -79,7 +79,7 @@ describe("a raster", () => {
     fc.tuple(fc.constant("dot" as const), near, near, color, fc.boolean()),
     fc.tuple(fc.constant("rect" as const), near, near, fc.integer({ min: -2, max: 30 }), fc.integer({ min: -2, max: 30 }), color, fc.boolean()),
     fc.tuple(fc.constant("sprite" as const), rows, near, near, fc.record({ a: color, b: color }, { requiredKeys: ["a"] }), fc.record({ flip: fc.boolean(), outline: color, glow: fc.boolean() }, { requiredKeys: [] })),
-    fc.tuple(fc.constant("night" as const)), fc.tuple(fc.constant("clear" as const)),
+    fc.tuple(fc.constant("clear" as const), fc.boolean()),
   );
 
   it("holds what drawing it dot by dot would give", () => always(fc.nat(20), fc.nat(20), fc.array(step, { maxLength: 12 }), (width, height, steps) => {

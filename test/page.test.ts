@@ -143,18 +143,24 @@ describe("the strip beside the tabs", () => {
       const stop = start();
       const [root, row] = [strip()!, document.querySelector("[data-testid=workspace-tabs-row]")!];
       const [figure, press] = root.querySelectorAll<HTMLElement>(":scope>div:last-child>button") as unknown as [HTMLElement, HTMLElement];
-      for (const each of events) {
-        if (each.kind === "width") page.free = each.free;
-        if (each.kind === "rows") { if (each.there) document.body.append(row); else row.remove(); }
-        if (each.kind === "info") showStrip(each.next);
-        else if (each.kind === "figure") { if (root.isConnected && !figure.parentElement!.hidden) figure.click(); } else resized();
-        paints.mockClear();
-        vi.advanceTimersByTime(100);
-        const seen = root.isConnected && !root.querySelector("canvas")!.hidden;
-        if (paints.mock.calls.length > 0) expect(seen && !press.hidden).toBe(true);
-        if (each.kind === "info" && each.next?.key !== "a") expect(paints).not.toHaveBeenCalled();
+      let key: string | undefined = "a";
+      try {
+        for (const each of events) {
+          if (each.kind === "width") page.free = each.free;
+          if (each.kind === "rows") { if (each.there) document.body.append(row); else row.remove(); }
+          if (each.kind === "info") showStrip(each.next);
+          else if (each.kind === "figure") { if (root.isConnected && !figure.parentElement!.hidden) figure.click(); } else resized();
+          paints.mockClear();
+          vi.advanceTimersByTime(100);
+          const seen = root.isConnected && !root.querySelector("canvas")!.hidden;
+          if (paints.mock.calls.length > 0) expect(seen && !press.hidden).toBe(true);
+          if (each.kind !== "info") continue;
+          if (each.next?.key !== key) expect(paints).not.toHaveBeenCalled();
+          key = each.next?.key;
+        }
+      } finally {
+        stop();
       }
-      stop();
       paints.mockClear();
       vi.advanceTimersByTime(100);
       expect(paints).not.toHaveBeenCalled();

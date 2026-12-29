@@ -12,6 +12,9 @@ export const INKS: Inks = {
   r: "#a82a24", R: "#e4573f", s: "#76727f", S: "#c9c6d2", W: "#fffaf0", u: "#2f64a6", U: "#7cc3ec", p: "#a23c72", P: "#ec8fb4", o: "#d9772a",
 };
 
+/** The shared colours and some of a thing's own. Mixed once: a raster knows colours again by the object they come in. */
+const mixed = (own: Inks): Inks => ({ ...INKS, ...own });
+
 export const OUTLINE = "#2f1a12";
 
 // ---- People: 10 wide, 15 tall. H/h hat, C/c shirt, F skin, T trousers, b boots. ----
@@ -38,14 +41,14 @@ export const PERSON = {
 
 /** One look per provider, one for the postman and one for the reader. */
 export const CLOTHES = {
-  claude: { H: "#e8a35c", h: "#c97b36", C: "#d9673f", c: "#a8452a", F: "#f3c79c", T: "#4b5a86" },
-  gemini: { H: "#6aa5e8", h: "#3f73bd", C: "#4f86d9", c: "#2f5aa6", F: "#f0c096", T: "#5b4636" },
-  kimi: { H: "#4a4458", h: "#322d3e", C: "#8a6bd0", c: "#6148a0", F: "#f5d0ab", T: "#3d3a52" },
-  deepseek: { H: "#3b6fd1", h: "#274f9c", C: "#f0ece0", c: "#c9c2ae", F: "#e8b48a", T: "#34507e" },
-  other: { H: "#f0c75a", h: "#c9962e", C: "#5fa04e", c: "#3f7a36", F: "#e9b88c", T: "#6b4a30" },
-  reader: { H: "#f3dc8e", h: "#c9a04a", C: "#2fa58c", c: "#1d7465", F: "#f3c79c", T: "#4b4a72" },
-  postman: { H: "#3b62b5", h: "#223f80", C: "#4a76cf", c: "#2f539c", F: "#f3c79c", T: "#2a3b66" },
-} as const satisfies Record<string, Inks>;
+  claude: mixed({ H: "#e8a35c", h: "#c97b36", C: "#d9673f", c: "#a8452a", F: "#f3c79c", T: "#4b5a86" }),
+  gemini: mixed({ H: "#6aa5e8", h: "#3f73bd", C: "#4f86d9", c: "#2f5aa6", F: "#f0c096", T: "#5b4636" }),
+  kimi: mixed({ H: "#4a4458", h: "#322d3e", C: "#8a6bd0", c: "#6148a0", F: "#f5d0ab", T: "#3d3a52" }),
+  deepseek: mixed({ H: "#3b6fd1", h: "#274f9c", C: "#f0ece0", c: "#c9c2ae", F: "#e8b48a", T: "#34507e" }),
+  other: mixed({ H: "#f0c75a", h: "#c9962e", C: "#5fa04e", c: "#3f7a36", F: "#e9b88c", T: "#6b4a30" }),
+  reader: mixed({ H: "#f3dc8e", h: "#c9a04a", C: "#2fa58c", c: "#1d7465", F: "#f3c79c", T: "#4b4a72" }),
+  postman: mixed({ H: "#3b62b5", h: "#223f80", C: "#4a76cf", c: "#2f539c", F: "#f3c79c", T: "#2a3b66" }),
+} satisfies Record<string, Inks>;
 
 // ---- What a person holds. ----
 
@@ -74,12 +77,12 @@ export const CROPS = {
 
 /** The ripe crop is the project's own, so its farms are told apart at a glance. */
 export const RIPE: ReadonlyArray<{ rows: Rows; inks: Inks }> = [
-  { rows: ["..G..G..", "...GG...", "..VVVV..", ".VWVVVv.", ".VVVVvv.", "..Vvvv..", "...vv..."], inks: { V: "#ec8fb4", v: "#b0447c" } },
-  { rows: [".G.GG.G.", "..GGGG..", "..VVVV..", "..VVVv..", "...Vv...", "...Vv...", "....v..."], inks: { V: "#f08a34", v: "#bf5c1b" } },
-  { rows: ["........", "..VVVV..", ".VGGGVV.", "VGVVVGvV", "VVGGGVvv", ".VvVVvv.", "..vvvv.."], inks: { V: "#9fd66a", v: "#4f9438", G: "#c9ee94" } },
-  { rows: ["....g...", "...gg...", ".VVVVVv.", "VVvVVvVv", "VVvVVvVv", "VVvVVvvv", ".Vvvvvv."], inks: { V: "#f0962f", v: "#bb5f17" } },
-  { rows: ["..VVVV..", ".VVbbVV.", ".VbBBbV.", ".VVbbVv.", "..vVVv..", "...gg...", ".GGggGG."], inks: { V: "#ffcf3f", v: "#dd9a1f" } },
-  { rows: ["...gg...", "..G..G..", ".VV..VV.", "VWVvVWVv", "VVvvVVvv", ".vv..vv.", "........"], inks: { V: "#e4483b", v: "#a32320" } },
+  { rows: ["..G..G..", "...GG...", "..VVVV..", ".VWVVVv.", ".VVVVvv.", "..Vvvv..", "...vv..."], inks: mixed({ V: "#ec8fb4", v: "#b0447c" }) },
+  { rows: [".G.GG.G.", "..GGGG..", "..VVVV..", "..VVVv..", "...Vv...", "...Vv...", "....v..."], inks: mixed({ V: "#f08a34", v: "#bf5c1b" }) },
+  { rows: ["........", "..VVVV..", ".VGGGVV.", "VGVVVGvV", "VVGGGVvv", ".VvVVvv.", "..vvvv.."], inks: mixed({ V: "#9fd66a", v: "#4f9438", G: "#c9ee94" }) },
+  { rows: ["....g...", "...gg...", ".VVVVVv.", "VVvVVvVv", "VVvVVvVv", "VVvVVvvv", ".Vvvvvv."], inks: mixed({ V: "#f0962f", v: "#bb5f17" }) },
+  { rows: ["..VVVV..", ".VVbbVV.", ".VbBBbV.", ".VVbbVv.", "..vVVv..", "...gg...", ".GGggGG."], inks: mixed({ V: "#ffcf3f", v: "#dd9a1f" }) },
+  { rows: ["...gg...", "..G..G..", ".VV..VV.", "VWVvVWVv", "VVvvVVvv", ".vv..vv.", "........"], inks: mixed({ V: "#e4483b", v: "#a32320" }) },
 ];
 
 // ---- The farm's things. ----
@@ -93,13 +96,14 @@ export const WEEDS: ReadonlyArray<Rows> = [
   ["g..G..g", ".g.G.g.", ".gGGgg.", "..ggg.."],
   ["...o...", "..ogo..", ".g.g.g.", "..ggg.."],
 ];
+export const WEED_INKS = mixed({ g: "#35702a", G: "#69ad3e" });
 export const MAILBOX: Rows = [".uuuuu.R", "uUUUUUuR", "uUUUUUuB", "uuuuuuu.", "...B....", "...B....", "...B....", "...b...."];
 export const FLAG: Rows = ["bRRRR.", "bRRRRR", "bRRRR.", "bR....", "b.....", "b.....", "b.....", "b.....", "b....."];
 export const RAVEN = {
   stand: ["..nnn...", ".nWnno..", ".nnnn...", "nnnnnn..", "nnnnnnn.", ".nnnn.nn", "..o.o..."],
   peck: ["........", "..nnnn..", ".nnnnnn.", "nnnnnnn.", "Wnnn..nn", "onn.....", "..o.o..."],
 } as const satisfies Record<string, Rows>;
-export const RAVEN_INKS: Inks = { n: "#3a3550" };
+export const RAVEN_INKS = mixed({ n: "#3a3550" });
 export const ALERT: Rows = ["WWWWWWW", "WWWRWWW", "WWWRWWW", "WWWRWWW", "WWWWWWW", "WWWRWWW", "WWWWWWW", "...W..."];
 export const SPARKLE: Rows = ["..Y..", "..Y..", "YYWYY", "..Y..", "..Y.."];
 export const BUCKET: Rows = [".ssssss.", "sSSSSSSs", "sUUUUUUs", ".SSSSSs.", ".SSSSSs.", ".SSSSss.", "..ssss.."];

@@ -13,7 +13,7 @@ export const LEAF: Inks = { L: "#b6ea7c", l: "#83cc4c", g: "#4c9a3a", d: "#2f6b3
 /** How a plant grows before anything hangs on it. */
 export type Habit = "root" | "bush" | "stalk" | "trellis";
 export type Rarity = "common" | "uncommon" | "rare" | "wonder";
-export interface Plant { name: PlantName; rarity: Rarity; habit: Habit; ripe: Rows; inks: Inks; /** The parts that shine by themselves at night. */ glows?: string }
+export interface Plant { name: PlantName; rarity: Rarity; habit: Habit; ripe: Rows; inks: Inks; /** Before it is ripe, with buds in its own colour. */ young: Inks; /** The colours that shine by themselves at night. */ glows?: Inks }
 
 export const SPROUT: Rows = ["...l..l...", "..lgl.gl..", "...gglg...", "....gd....", "....gd...."];
 /** Seeds in the open soil. */
@@ -130,21 +130,24 @@ export const RARITIES: Readonly<Record<Rarity, { share: number; plants: readonly
   wonder: { share: 3, plants: ["moonbell", "prism", "lantern"] },
 };
 
-const plantsOf = (rarity: Rarity): Plant[] => RARITIES[rarity].plants.map((name) => ({ name, rarity, ...RIPE[name] }));
-export const PLANTS: ReadonlyMap<PlantName, Plant> = new Map(Object.keys(RARITIES).flatMap((rarity) => plantsOf(rarity as Rarity)).map((plant) => [plant.name, plant]));
+const RANKS = Object.keys(RARITIES) as Rarity[];
+export const PLANTS: ReadonlyMap<PlantName, Plant> = new Map(RANKS.flatMap((rarity) => RARITIES[rarity].plants.map((name) => {
+  const { habit, ripe, inks, glows }: { habit: Habit; ripe: Rows; inks: Inks; glows?: string } = RIPE[name];
+  const shine = glows && { glows: Object.fromEntries([...glows].map((letter) => [letter, inks[letter]!])) };
+  return [name, { name, rarity, habit, ripe, inks: { ...LEAF, ...inks }, young: { ...LEAF, B: inks.B ?? inks.P! }, ...shine || {} }];
+})));
 
 /** What an agent grows: by chance, and the same wherever and whenever it is looked at. */
 export function plantOf(agentId: string): Plant {
   const roll = dice(seedOf(agentId));
   let at = roll(100);
-  const rarity = (Object.keys(RARITIES) as Rarity[]).find((each) => (at -= RARITIES[each].share) < 0)!;
+  const rarity = RANKS.find((each) => (at -= RARITIES[each].share) < 0)!;
   const { plants } = RARITIES[rarity];
   return PLANTS.get(plants[Math.max(0, roll(plants.length + 1) - 1)]!)!;
 }
 
 /** Which of these agents grew the rarest plant, the first of equals. */
 export function rarestOf(agentIds: readonly string[]): string | undefined {
-  const rank = Object.keys(RARITIES);
-  const rankOf = (id: string) => rank.indexOf(plantOf(id).rarity);
+  const rankOf = (id: string) => RANKS.indexOf(plantOf(id).rarity);
   return agentIds.reduce<string | undefined>((best, id) => (best === undefined || rankOf(id) > rankOf(best) ? id : best), undefined);
 }

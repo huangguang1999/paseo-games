@@ -3,7 +3,7 @@ import { dice } from "../../../core/picture/dice";
 import type { Raster } from "../../../core/picture/raster";
 import { machinesOf, works, type Place } from "../../../core/world/place";
 import { FLAG, INKS, OUTLINE } from "../sprites";
-import { mist } from "./extras";
+import { clouds } from "./extras";
 import { countBadgeAt } from "./counter";
 import { shippingCrate } from "./crate";
 import { paintRow, visitors } from "./crew";
@@ -50,7 +50,8 @@ function soil(raster: Raster, plot: Place, tick: number): void {
 
 /** One field, seen from above, on a clear ground: behind it stands what belongs to the whole workspace. */
 export function paintPlot(raster: Raster, plot: Place, tick: number, time: Time, season: Season, away: boolean, packing = -1): void {
-  raster.clear();
+  raster.clear(time === "night");
+  raster.haze(away);
   const { width, height } = raster;
   if (plot.worktree) fence(raster, 0, PLOT.head - 6, width, season);
   if (packing < 4) soil(raster, plot, tick);
@@ -79,13 +80,13 @@ export function paintPlot(raster: Raster, plot: Place, tick: number, time: Time,
   }
   if (plot.water) plotWater(raster, plot.water, tick);
   if (packing >= 0) shippingCrate(raster, plot, packing);
-  if (away) mist(raster, plot.seed);
-  if (time === "night") raster.night();
+  raster.haze(false);
+  if (away) clouds(raster, plot.seed);
 }
 
 /** What one agent there has grown, with its weeds, for a row in a list. */
 export function paintPlant(raster: Raster, plot: Place, time: Time): void {
-  raster.clear();
+  raster.clear(time === "night");
   const ground = raster.height - 3;
   raster.rect(1, ground, raster.width - 2, 3, SOIL.edge);
   raster.rect(2, ground, raster.width - 4, 1, SOIL.dry);
@@ -93,5 +94,4 @@ export function paintPlant(raster: Raster, plot: Place, time: Time): void {
   if (worker) growth(raster, worker, 2, ground);
   const roll = dice(plot.seed);
   for (let at = 0; at < [0, 0, 2, 4, 8][plot.wait]!; at += 1) weed(raster, roll(3), roll(raster.width - 6), ground - 4 + roll(3));
-  if (time === "night") raster.night();
 }

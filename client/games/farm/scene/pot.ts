@@ -55,12 +55,12 @@ function growing(raster: Raster, { seed, grown }: Pot): void {
   if (stage === 1) return raster.sprite(YOUNG, 6, 8, INKS, { outline: OUTLINE });
   raster.sprite(BUSH, 4, 4, INKS, { outline: OUTLINE });
   const ripe = RIPE[(seed >>> 0) % RIPE.length]!;
-  if (stage === 3) return raster.sprite(ripe.rows, 8, 8, { ...INKS, ...ripe.inks }, { outline: OUTLINE });
+  if (stage === 3) return raster.sprite(ripe.rows, 8, 8, ripe.inks, { outline: OUTLINE });
   for (const [x, y] of [[8, 7], [14, 8], [10, 12]] as const) raster.rect(x, y, 2, 2, ripe.inks.V ?? "#ffe07a");
 }
 
 export function paintPot(raster: Raster, pot: Pot, tick: number, time: Time): void {
-  raster.clear();
+  raster.clear(time === "night");
   if (pot.paused) raster.sprite(WILTED, 3, 6, INKS, { outline: OUTLINE });
   else {
     growing(raster, pot);
@@ -76,5 +76,4 @@ export function paintPot(raster: Raster, pot: Pot, tick: number, time: Time): vo
   raster.rect(7, 22, 10, 5, "#a8652f");
   raster.rect(8, 22, 2, 4, "#d9772a");
   raster.rect(8, 27, 8, 1, "#6b3a1f");
-  if (time === "night") raster.night();
 }

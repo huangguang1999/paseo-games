@@ -6,15 +6,9 @@ const CLOUDS = [[3, 5, 7, 4], [4, 6, 5, 3], [3, 6, 8, 5, 3]] as const;
 /** The room one cloud takes. */
 const SKY = { width: 34, height: 20 } as const;
 
-/** Mist over a farm whose host is away: its colours fade and clouds hang before it, all inside the picture. */
-export function mist(raster: Raster, seed: number): void {
-  const { data, width, height } = raster;
-  for (let at = 0; at < data.length; at += 4) {
-    if (data[at + 3] === 0) continue;
-    data[at] = data[at]! * 0.55 + 100;
-    data[at + 1] = data[at + 1]! * 0.55 + 105;
-    data[at + 2] = data[at + 2]! * 0.55 + 107;
-  }
+/** Clouds before a farm whose host is away, all inside the picture. */
+export function clouds(raster: Raster, seed: number): void {
+  const { width, height } = raster;
   const roll = dice(seed);
   const [columns, rows] = [Math.max(1, Math.floor(width / SKY.width)), Math.max(1, Math.round(height / SKY.height))];
   for (let cloud = 0; cloud < columns * rows; cloud += 1) {

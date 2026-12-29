@@ -28,7 +28,7 @@ function screen(raster: Raster, lit: boolean, tick: number): void {
 }
 
 export function paintNews(raster: Raster, lit: boolean, tick: number, time: Time): void {
-  raster.clear();
+  raster.clear(time === "night");
   antennae(raster);
   raster.rect(4, 23, 3, 1, OUTLINE);
   raster.rect(21, 23, 3, 1, OUTLINE);
@@ -41,5 +41,4 @@ export function paintNews(raster: Raster, lit: boolean, tick: number, time: Time
     raster.rect(22, y, 3, 3, OUTLINE);
     raster.dot(23, y + 1, "#c9c6d2");
   }
-  if (time === "night") raster.night();
 }

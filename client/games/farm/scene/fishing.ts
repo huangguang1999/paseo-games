@@ -1,6 +1,6 @@
 import { STRIP, type Pastime, type Season, type Time } from "../../../core/game";
 import { dice } from "../../../core/picture/dice";
-import type { Raster } from "../../../core/picture/raster";
+import type { Inks, Raster } from "../../../core/picture/raster";
 import { FISH, someFish, type Fish } from "../fish";
 import { SEASONS } from "../seasons";
 import { ALERT, BUCKET, FLOAT, INKS, OUTLINE } from "../sprites";
@@ -66,14 +66,13 @@ function dock(raster: Raster): void {
   for (let gap = x + 6; gap < x + width - 2; gap += 8) raster.rect(gap, y + 1, 1, 3, "#74401c");
 }
 
-function swimming(raster: Raster, { rows }: Fish, x: number, y: number, color: string, flip = false): void {
-  raster.sprite(rows, Math.round(x), Math.round(y), Object.fromEntries([...new Set(rows.join(""))].filter((letter) => letter !== ".").map((letter) => [letter, color])), { flip });
-}
+/** A fish below the surface, in one colour. */
+const shaded = ({ inks }: Fish, color: string): Inks => Object.fromEntries(Object.keys(inks).map((letter) => [letter, color]));
 
 export function goFishing(seed: number): Pastime {
   const roll = dice(seed);
   const between = (from: number, to: number) => from + (to - from) * roll(1000) / 1000;
-  const passing = [0, 1, 2].map((at) => ({ fish: FISH[at]!, x: SWIM.from + 14 + at * 32, y: 26 + (at % 2) * 3, speed: at % 2 ? -7 : 6 }));
+  const passing = [0, 1, 2].map((at) => ({ rows: FISH[at]!.rows, inks: shaded(FISH[at]!, SHADE), x: SWIM.from + 14 + at * 32, y: 26 + (at % 2) * 3, speed: at % 2 ? -7 : 6 }));
   let [state, left, nibble, clock, caught]: [State, number, number, number, number] = ["waiting", between(SOONEST, LATEST), 0, 0, 0];
   let fish = someFish(roll);
 
@@ -105,10 +104,10 @@ export function goFishing(seed: number): Pastime {
     },
     paint(raster, time, season) {
       const tick = Math.floor(clock * PACE);
-      paintPond(raster, tick, season);
-      for (const { fish: shade, x, y, speed } of passing) swimming(raster, shade, x, y, SHADE, speed < 0);
+      paintPond(raster, tick, time, season);
+      for (const { rows, inks, x, y, speed } of passing) raster.sprite(rows, Math.round(x), y, inks, { flip: speed < 0 });
       const wide = fish.rows[0]!.length;
-      if (state === "biting") swimming(raster, fish, FLOAT_X - wide + 2, 27, "#1f4b77");
+      if (state === "biting") raster.sprite(fish.rows, FLOAT_X - wide + 2, 27, shaded(fish, "#1f4b77"));
       const tip = { x: READER.x + 36, y: TIP[state] };
       person(raster, { kind: "reader" }, "sit", READER.x, READER.y);
       line(raster, READER.x + 9, 21, tip.x, tip.y + 1, OUTLINE);
@@ -131,14 +130,13 @@ export function goFishing(seed: number): Pastime {
         raster.rect(FLOAT_X - (under > 0 ? 4 : 2), WATER.y + 1, under > 0 ? 11 : 7, 1, "#cdeefb");
         if (state === "biting") raster.sprite(ALERT, FLOAT_X - 2, WATER.y - 16 + (tick % 2), INKS, { outline: OUTLINE, glow: true });
       }
-      if (time === "night") raster.night();
     },
   };
 }
 
-function paintPond(raster: Raster, tick: number, season: Season): void {
+function paintPond(raster: Raster, tick: number, time: Time, season: Season): void {
   const s = SEASONS[season];
-  raster.clear();
+  raster.clear(time === "night");
   for (let row = 0; row < 4; row += 1) raster.rect(22 - row * 2, STRIP.height - 4 + row, 56 + row * 2, 1, row === 0 ? s.stripTop : s.grass);
   water(raster, tick);
   raster.rect(WATER.x - 2, WATER.y + 1, 2, STRIP.height - WATER.y - 1, "#6b431f");

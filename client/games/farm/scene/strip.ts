@@ -58,7 +58,7 @@ function staminaBar(raster: Raster, value: number, x: number, y: number): void {
 /** The field in front from the side, one plant for each agent, on one line of grass. */
 export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time, season: Season, walked: number | null): void {
   const s = SEASONS[season];
-  raster.clear();
+  raster.clear(time === "night");
   const [tasks, queued] = [tasksOf(plot), queuedOf(plot)];
   const left = queued > 0 ? 2 : tasks ? BOARD.x + 1 : YARD + 6;
   for (let row = 0; row < 4; row += 1) raster.rect(left - row * 2, GROUND + row, STRIP.width, 1, row === 0 ? s.stripTop : s.grass);
@@ -92,5 +92,4 @@ export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time
   if (plot.setup === "blocked") setupSign(raster, 187, 18);
   else if (plot.setup) construction(raster, plot.setup, 183, 28, 17, tick, season);
   if (walked !== null) reader(raster, plot, walked, GROUND);
-  if (time === "night") raster.night();
 }

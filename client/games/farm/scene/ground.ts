@@ -8,6 +8,7 @@ import { BUSH, FLOWERS, INKS, OUTLINE, ROCK, STUMP } from "../sprites";
 
 export function paintGrass(raster: Raster, time: Time, season: Season): void {
   const s = SEASONS[season];
+  raster.clear(time === "night");
   raster.rect(0, 0, GROUND_TILE, GROUND_TILE, s.grass);
   const roll = dice(20261228);
   const specks = season === "winter";
@@ -22,7 +23,6 @@ export function paintGrass(raster: Raster, time: Time, season: Season): void {
       for (const [dx, dy] of [[0, 0], [2, 0], [1, 1]] as const) raster.dot((x + dx) % GROUND_TILE, (y + dy) % GROUND_TILE, color);
     }
   }
-  if (time === "night") raster.night();
 }
 
 export const EARTH: Readonly<Record<Time, string>> = { day: "#d9bd86", night: "#463d55" };
@@ -39,7 +39,7 @@ export function paintEarth(raster: Raster, time: Time, season: Season): void {
 /** A meadow with a few trees, where the next field may be dug. */
 export function paintFree(raster: Raster, seed: number, time: Time, season: Season): void {
   const s = SEASONS[season];
-  raster.clear();
+  raster.clear(time === "night");
   const { width, height } = raster;
   const top = PLOT.head;
   raster.rect(1, top, width - 2, height - top, s.grassEdge);
@@ -75,12 +75,10 @@ export function paintFree(raster: Raster, seed: number, time: Time, season: Seas
       if (season === "winter") [snowOnBush, snowOnRock, snowOnStump][pick]?.(raster, px, py, s.snow);
     }
   }
-  if (time === "night") raster.night();
 }
 
 export function paintHome(raster: Raster, time: Time, season: Season): void {
-  raster.clear();
+  raster.clear(time === "night");
   pine(raster, 112, HOME.height - 5, 26, 9, season);
   farmhouse(raster, 8, HOME.height - 5, time === "night", season);
-  if (time === "night") raster.night();
 }

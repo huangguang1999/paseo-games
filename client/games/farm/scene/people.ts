@@ -19,12 +19,12 @@ const SLEEP = [
 const Z = ["uuuuu", "...u.", "..u..", ".u...", "uuuuu"];
 
 export function sleeping(raster: Raster, worker: Worker, x: number, y: number, tick: number): void {
-  raster.sprite(SLEEP, x, y + 8, { ...INKS, ...CLOTHES[worker.kind] }, { outline: OUTLINE });
+  raster.sprite(SLEEP, x, y + 8, CLOTHES[worker.kind], { outline: OUTLINE });
   raster.sprite(Z, x + 1 + (tick % 2), y + 1 - (tick % 2), INKS, { glow: true });
 }
 
 export function person(raster: Raster, worker: { kind: keyof typeof CLOTHES }, pose: keyof typeof PERSON, x: number, y: number, flip = false): void {
-  raster.sprite(PERSON[pose], x, y, { ...INKS, ...CLOTHES[worker.kind] }, { flip, outline: OUTLINE });
+  raster.sprite(PERSON[pose], x, y, CLOTHES[worker.kind], { flip, outline: OUTLINE });
 }
 
 /** At work with its tool, each agent in its own time. */
@@ -41,8 +41,8 @@ export function postman(raster: Raster, x: number, y: number, tick: number): voi
 
 /** Head and shoulders before the field it works in. */
 export function paintPortrait(raster: Raster, worker: Worker, time: Time): void {
+  raster.clear(time === "night");
   raster.rect(0, 0, raster.width, raster.height, "#a4dc72");
   raster.rect(0, 0, raster.width, 5, "#b5e0f2");
   person(raster, worker, worker.stage === "seen" ? "blink" : "stand", 2, 3);
-  if (time === "night") raster.night();
 }

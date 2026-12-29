@@ -475,8 +475,8 @@ describe("the seasons", () => {
       brightestSnow = Math.max(brightestSnow, luminanceOf(snow.data[at]!, snow.data[at + 1]!, snow.data[at + 2]!));
     }
     const face = createRaster(1, 1);
-    face.dot(0, 0, CLOTHES.claude.F);
-    face.night();
+    face.clear(true);
+    face.dot(0, 0, CLOTHES.claude.F!);
     const faceLuminance = luminanceOf(face.data[0]!, face.data[1]!, face.data[2]!);
     // Base snow (most of the ground) stays below a person's face; even the brightest snow speck stays well below night text.
     const baseSnow = luminanceOf(snow.data[0]!, snow.data[1]!, snow.data[2]!);

@@ -31,14 +31,14 @@ function bed(raster: Raster, x: number, y: number, ripe: number | null): void {
         raster.sprite(rows, left, bottom - rows.length + 1, INKS, LINED);
       } else {
         const { rows, inks } = RIPE[ripe]!;
-        raster.sprite(rows, left, bottom - rows.length, { ...INKS, ...inks }, LINED);
+        raster.sprite(rows, left, bottom - rows.length, inks, LINED);
       }
     }
   }
 }
 
 function farmhand(raster: Raster, who: keyof typeof CLOTHES, pose: keyof typeof PERSON, x: number, y: number, tool?: keyof typeof TOOLS): void {
-  raster.sprite(PERSON[pose], x, y, { ...INKS, ...CLOTHES[who] }, LINED);
+  raster.sprite(PERSON[pose], x, y, CLOTHES[who], LINED);
   if (tool) raster.sprite(TOOLS[tool], x + 9, y + 1, INKS, LINED);
 }
 
@@ -57,7 +57,7 @@ const CROSSING = 160;
  */
 export function paintBackdrop(raster: Raster, time: Time, season: Season): void {
   const s = SEASONS[season];
-  raster.clear();
+  raster.clear(time === "night");
   sky(raster, 74, ["#6fb9e8", "#8fcdf0", "#b5e0f2", "#dcecdc", "#fbe3b4", "#fbd49a"]);
   if (time === "night") stars(raster, 44, 5);
   for (const [x, y, width, seed] of [[40, 15, 62, 3], [178, 25, 44, 8], [300, 12, 74, 5], [452, 22, 50, 11], [566, 14, 60, 4]] as const) cloud(raster, x, y, width, seed);
@@ -119,5 +119,4 @@ export function paintBackdrop(raster: Raster, time: Time, season: Season): void 
   tree(raster, 8, 346, 26, 41, crownOf(s, 41), undefined, season);
   bush(raster, 62, 364, 15, 44, bushCrownOf(s, 44, true), s.fruit);
   bush(raster, 238, 366, 12, 43, bushCrownOf(s, 43));
-  if (time === "night") raster.night();
 }

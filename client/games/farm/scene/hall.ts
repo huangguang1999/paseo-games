@@ -81,6 +81,7 @@ function potted(raster: Raster, agents: readonly string[], center: number, botto
 }
 
 export function paintHall(raster: Raster, cabinets: readonly Cabinet[], time: Time, season: Season): void {
+  raster.clear(time === "night");
   const floor = raster.height - BOARDS;
   wall(raster, floor);
   boards(raster, floor);
@@ -94,7 +95,6 @@ export function paintHall(raster: Raster, cabinets: readonly Cabinet[], time: Ti
       potted(raster, agents, each.x + HALL.side + column * HALL.cell + HALL.cell / 2, top + (shelf + 1) * HALL.shelf);
     });
   }
-  if (time === "night") raster.night();
 }
 
 export function prizeOf(agents: readonly string[]): string | null {

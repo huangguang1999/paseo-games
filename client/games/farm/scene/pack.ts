@@ -9,7 +9,6 @@ export function packPlot(raster: Raster, plot: Place, step: number, time: Time, 
     paintPlot(raster, plot, step, time, season, false, step);
     return;
   }
-  raster.clear();
+  raster.clear(time === "night");
   shippingCrate(raster, plot, step);
-  if (time === "night") raster.night();
 }
