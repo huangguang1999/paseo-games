@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLANT, plotHeight, plotWidth, POT, STRIP, lookOf, themeOf, wornFor, type AnyIconName, type Game, type Look, type Time } from "../client/core/game";
+import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLANT, plotHeight, plotWidth, POT, STRIP, WALK_STEPS, lookOf, themeOf, wornFor, type AnyIconName, type Game, type Look, type Time } from "../client/core/game";
 import { createRaster } from "../client/core/picture/raster";
 import { ICON_PALETTE } from "../client/core/skin/icon-art";
 import type { Place, PlaceState, Stage } from "../client/core/world/place";
@@ -86,7 +86,7 @@ describe.each(games)("%s", (_id, game: Game) => {
       const at = aPlace({ state, wait, workers: crew.slice(0, size), pinned: size > 1, worktree: size === 1 });
       for (const tick of [0, 13, 21, 40]) {
         expect(plotted(at, tick, time).some((value) => value > 0)).toBe(true);
-        expect(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, time, "summer")).some((value) => value > 0)).toBe(true);
+        expect(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, time, "summer", null)).some((value) => value > 0)).toBe(true);
       }
       painted(PLANT, (raster) => game.scene.plant(raster, at, time));
     }
@@ -96,7 +96,7 @@ describe.each(games)("%s", (_id, game: Game) => {
     for (const state of states) for (const wait of [0, 1, 4] as const) {
       const at = aPlace({ state, wait, workers: [aWorker("a"), aWorker("b", { stage: "seen" })] });
       const plot = (tick: number) => print(plotted(at, tick));
-      const strip = (tick: number) => print(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, "day", "summer")));
+      const strip = (tick: number) => print(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, "day", "summer", null)));
       const named = `${state}, wait ${wait}`;
       expect(plot(5), named).toBe(plot(5));
       if (game.scene.moves(at)) expect([3, 4, 7, 20].some((tick) => plot(tick) !== plot(0)), named).toBe(true);
@@ -108,7 +108,7 @@ describe.each(games)("%s", (_id, game: Game) => {
     const at = (fields: Partial<Place>) => aPlace({ state: "done", workers: [aWorker("a", { stage: "seen" })], ...fields });
     const both = (place: Place, tick: number) => [
       print(plotted(place, tick)),
-      print(painted(STRIP, (raster) => game.scene.strip(raster, place, tick, "day", "summer"))),
+      print(painted(STRIP, (raster) => game.scene.strip(raster, place, tick, "day", "summer", null))),
     ];
     const told = {
       setup: (["running", "failed", "blocked"] as const).map((setup) => at({ setup })),
@@ -129,6 +129,15 @@ describe.each(games)("%s", (_id, game: Game) => {
       expect(new Set(seen).size, fact).toBe(seen.length);
       for (const place of places) if (!game.scene.moves(place)) for (const tick of [1, 17, 39]) expect(both(place, tick), fact).toEqual(both(place, 0));
     }
+  });
+
+  it("lets the reader walk in, stand still and stay away", () => {
+    const at = aPlace({ state: "done", workers: [aWorker("a", { stage: "seen" })] });
+    const strip = (walked: number | null, tick = 0) => print(painted(STRIP, (raster) => game.scene.strip(raster, at, tick, "day", "summer", walked)));
+    const way = Array.from({ length: WALK_STEPS + 1 }, (_, step) => strip(step));
+    expect(new Set(way.slice(1)).size).toBeGreaterThan(WALK_STEPS / 2);
+    expect(way.at(-1)).not.toBe(strip(null));
+    expect(strip(WALK_STEPS, 17)).toBe(way.at(-1));
   });
 
   it("gives what a worker left running a stretch of its own, which opens that worker", () => {

@@ -16,6 +16,8 @@ export const en = {
   font: "Interface font",
   fontHint: "The system font is the one set in Settings → Appearance. Chats always use it.",
   fonts: { pixel: "Pixel font", system: "System font" },
+  reader: "Your own figure",
+  readerHint: "Stands in the workspace strip, in a straw hat, and walks in when you open a workspace from the map.",
   offline: "Offline",
   nothingToReview: "No workspace is ready to review.",
   open: "Open",

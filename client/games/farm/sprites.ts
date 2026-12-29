@@ -36,13 +36,14 @@ export const PERSON = {
   sit: ["..........", "..........", "..........", ...HEAD, "..CCCCCC..", ".CCCCCCCC.", ".FcCCCCcF.", "..TTTTTTTT", "..TTTTTTbb", ".........."],
 } as const satisfies Record<string, Rows>;
 
-/** One look per provider, the rest shared. */
+/** One look per provider, one for the postman and one for the reader. */
 export const CLOTHES = {
   claude: { H: "#e8a35c", h: "#c97b36", C: "#d9673f", c: "#a8452a", F: "#f3c79c", T: "#4b5a86" },
   gemini: { H: "#6aa5e8", h: "#3f73bd", C: "#4f86d9", c: "#2f5aa6", F: "#f0c096", T: "#5b4636" },
   kimi: { H: "#4a4458", h: "#322d3e", C: "#8a6bd0", c: "#6148a0", F: "#f5d0ab", T: "#3d3a52" },
   deepseek: { H: "#3b6fd1", h: "#274f9c", C: "#f0ece0", c: "#c9c2ae", F: "#e8b48a", T: "#34507e" },
   other: { H: "#f0c75a", h: "#c9962e", C: "#5fa04e", c: "#3f7a36", F: "#e9b88c", T: "#6b4a30" },
+  reader: { H: "#f3dc8e", h: "#c9a04a", C: "#2fa58c", c: "#1d7465", F: "#f3c79c", T: "#4b4a72" },
   postman: { H: "#3b62b5", h: "#223f80", C: "#4a76cf", c: "#2f539c", F: "#f3c79c", T: "#2a3b66" },
 } as const satisfies Record<string, Inks>;
 

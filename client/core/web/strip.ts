@@ -1,8 +1,10 @@
 import { openExternalUrl } from "@getpaseo/plugin/client";
-import { STRIP, STRIP_LOW_END, STRIP_SCALE, type Lane, type Scene, type Season, type Time } from "../game";
-import { playPicture } from "./clock";
+import { STRIP, STRIP_LOW_END, STRIP_SCALE, WALK_STEPS, type Lane, type Scene, type Season, type Time } from "../game";
+import { FIRST_TICK, playOnce, playPicture, stands } from "./clock";
+import { arrivedAt } from "./device";
 import { createSpeech } from "./speech";
 import { LONGEST_CALL, ROW_ANIMATION } from "../skin/skin-css";
+import type { Raster } from "../picture/raster";
 import type { Place } from "../world/place";
 
 /**
@@ -15,12 +17,16 @@ import type { Place } from "../world/place";
 /** What wants the reader: something an agent asks, or one that is stuck. */
 export interface StripCall { text: string; url: string; stuck: boolean }
 export interface StripInfo {
+  /** Which workspace it is. */
+  key: string;
   scene: Scene;
   place: Place;
   time: Time;
   season: Season;
   /** Lite shows only what is asked. */
   pictured: boolean;
+  /** The reader has a figure of their own in it. */
+  reader: boolean;
   call: StripCall | null;
   hands: ReadonlyArray<{ id: string; title: string; url: string }>;
   /** What a stretch of the picture says to the pointer. */
@@ -31,6 +37,9 @@ const ROW = '[data-testid="workspace-tabs-row"]';
 const TABS = '[data-testid="workspace-tabs-scroll"]';
 const HEADER = '[data-testid="composer-dock-header"]';
 const WIDTH = STRIP.width * STRIP_SCALE;
+/** How long a step of the reader takes, at which everything else goes on at about its own pace. */
+const WALK = { step: 66, rest: 66 };
+const STEPS_PER_TICK = 3;
 /** Between the request and what stands beside it. */
 const GAP = 6;
 
@@ -86,6 +95,20 @@ export function startStrip(): () => void {
   let laid = "";
   let stopPicture = () => {};
 
+  const play = () => {
+    stopPicture();
+    stopPicture = () => {};
+    if (!info?.pictured) return;
+    const { key, scene, place, time, season, reader } = info;
+    const paint = (raster: Raster, tick: number, walked: number) => scene.strip(raster, place, tick, time, season, reader ? walked : null);
+    const arrived = reader && !stands() ? arrivedAt(key) : null;
+    // What is new in the workspace starts the picture again; the reader goes on from where they are.
+    const from = arrived === null ? WALK_STEPS : Math.floor((Date.now() - arrived) / WALK.step);
+    stopPicture = from >= WALK_STEPS
+      ? playPicture(canvas, (raster, tick) => paint(raster, tick, WALK_STEPS), scene.moves(place))
+      : playOnce(canvas, (raster, at) => paint(raster, FIRST_TICK + Math.floor((from + at) / STEPS_PER_TICK), from + at), WALK_STEPS - from, play, WALK);
+  };
+
   const openOnClick = (event: MouseEvent) => {
     const url = (event.target as HTMLElement).closest<HTMLElement>("[data-url]")?.dataset.url;
     if (url) void openExternalUrl(url);
@@ -138,12 +161,9 @@ export function startStrip(): () => void {
 
   show = (next) => {
     info = next;
-    stopPicture();
-    stopPicture = () => {};
+    play();
     if (info?.pictured) {
-      const { scene, place, time, season } = info;
-      stopPicture = playPicture(canvas, (raster, tick) => scene.strip(raster, place, tick, time, season), scene.moves(place));
-      lanes = scene.lanes(place);
+      lanes = info.scene.lanes(info.place);
       // Who stands under the pointer goes on speaking while the others work.
       const now = JSON.stringify(lanes);
       if (now !== laid) {

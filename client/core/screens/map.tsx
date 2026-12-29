@@ -12,6 +12,7 @@ import type { Raster } from "../picture/raster";
 import { lasted, useText, type T } from "../strings";
 import { Plate, StateIcon, useInk, useLookUnder, useSeason, Words, type Ink } from "../ui";
 import { pictureUrl } from "../web/clock";
+import { setOut } from "../web/device";
 import { useDoings } from "../world/activity";
 import { giveUp, holdLeaving, landsOf, linesOf, notePacked, settle, takePacked, type Estate } from "../world/estates";
 import { useFacts, type WorkspaceFacts } from "../world/facts";
@@ -93,7 +94,10 @@ export function MapScreen({ theme, layout, host, navigation, openScreen }: Plugi
   }, [estates, hosts, host.id]);
 
   const openWorkspace = navigation?.openWorkspace;
-  const open = useCallback((ref: WorkspaceRef) => openWorkspace?.({ workspaceId: ref.id, serverId: ref.hostId }), [openWorkspace]);
+  const open = useCallback((ref: WorkspaceRef) => {
+    setOut(ref.key);
+    openWorkspace?.({ workspaceId: ref.id, serverId: ref.hostId });
+  }, [openWorkspace]);
   const openOwn = useCallback((workspaceId: string) => openWorkspace?.({ workspaceId, serverId: host.id }), [openWorkspace, host.id]);
   const openLedger = useCallback(() => openScreen({ screenId: LEDGER_SCREEN }), [openScreen]);
   const paintHome = useCallback((raster: Raster) => game.scene.home(raster, time, season), [game, time, season]);

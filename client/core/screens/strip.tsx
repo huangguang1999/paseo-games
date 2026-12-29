@@ -6,6 +6,7 @@ import type { Lane, Look } from "../game";
 import { useGame, useLook } from "../look-store";
 import { useText } from "../strings";
 import { useSeason } from "../ui";
+import { keptReader } from "../web/device";
 import { currentPath, showStrip, subscribePath } from "../web/strip";
 import { useDoings, useQueued } from "../world/activity";
 import { useFacts } from "../world/facts";
@@ -75,6 +76,7 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   const { scene } = useGame();
   const hands = useHands();
   const pictured = look.mode !== "lite";
+  const reader = useSyncExternalStore(keptReader.subscribe, keptReader.read, keptReader.read) === "on";
   const mine = useMemo(() => atPlace(hands, here), [hands, here]);
   const working = pictured ? idsOf(mine).slice(0, 8).join(" ") : "";
   const doings = useDoings(here.hostId, working);
@@ -118,11 +120,11 @@ function Strip({ here, look }: { here: WorkspaceRef; look: Look }) {
   useEffect(() => {
     if (!place) return showStrip(null);
     showStrip({
-      scene, place, time: look.time, season, pictured, words,
+      key: here.key, scene, place, time: look.time, season, pictured, reader, words,
       call: url ? { text, url, stuck: false } : miner && trouble ? { text: trouble, url: urlOf("agent", here.hostId, miner.id), stuck: true } : null,
       hands: mine.map((hand) => ({ id: hand.id, title: hand.title, url: urlOf("agent", hand.hostId, hand.id) })),
     });
-  }, [scene, place, look, season, pictured, text, url, mine, here, miner, trouble, words]);
+  }, [scene, place, look, season, pictured, reader, text, url, mine, here, miner, trouble, words]);
   return null;
 }
 

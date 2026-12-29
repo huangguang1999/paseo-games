@@ -17,6 +17,8 @@ export const zh: Translation = {
   font: "界面字体",
   fontHint: "系统字体就是 设置 → 外观 里的界面字体，对话内容始终使用它。",
   fonts: { pixel: "像素字体", system: "系统字体" },
+  reader: "你的人物",
+  readerHint: "站在工作区画面里，戴草帽。从地图打开工作区时会走进来。",
   offline: "离线",
   nothingToReview: "没有待查看的工作区。",
   open: "打开",

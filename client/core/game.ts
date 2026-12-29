@@ -100,6 +100,8 @@ export const POT = { width: 24, height: 28 } as const;
 export const NEWS = { width: 28, height: 24 } as const;
 /** Covers the new workspace page, whose form lies over the middle; the headers show its top. */
 export const BACKDROP = { width: 640, height: 360 } as const;
+/** Within so many steps the reader has walked from the strip's right end to where they stand. */
+export const WALK_STEPS = 43;
 /** How many pictures it takes to pack a place away. */
 export const PACK_STEPS = 6;
 
@@ -130,8 +132,11 @@ export interface Scene {
   free(raster: Raster, seed: number, time: Time, season: Season): void;
   /** One workspace on the map, on a clear ground, in a picture of `plotWidth` and at least the `plotRows` it needs. `away` means its host cannot be reached. */
   plot(raster: Raster, place: Place, tick: number, time: Time, season: Season, away: boolean): void;
-  /** The workspace in front, seen from the side, beside its tabs. */
-  strip(raster: Raster, place: Place, tick: number, time: Time, season: Season): void;
+  /**
+   * The workspace in front, seen from the side, beside its tabs, and the reader in it: `walked` of `WALK_STEPS` steps
+   * on the way in, or null for a reader who wants no figure of their own. No agent may be taken for them.
+   */
+  strip(raster: Raster, place: Place, tick: number, time: Time, season: Season, walked: number | null): void;
   /** Where each agent is in that picture; with too many, whoever matters most. */
   lanes(place: Place): readonly Lane[];
   portrait(raster: Raster, worker: Worker, time: Time): void;

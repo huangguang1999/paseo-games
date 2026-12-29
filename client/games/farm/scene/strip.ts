@@ -11,6 +11,7 @@ import { BED, CELL, pitchOf, SOIL, weed, wet, widthOf, type Square } from "./fie
 import { machine as paintMachine } from "./machine";
 import { mine } from "./mine";
 import { pigeons } from "./pigeons";
+import { reader } from "./reader";
 import { construction, setupSign } from "./setup";
 import { sprinkler } from "./sprinkler";
 import { stripWater } from "./water";
@@ -55,7 +56,7 @@ function staminaBar(raster: Raster, value: number, x: number, y: number): void {
 }
 
 /** The field in front from the side, one plant for each agent, on one line of grass. */
-export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time, season: Season): void {
+export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time, season: Season, walked: number | null): void {
   const s = SEASONS[season];
   raster.clear();
   const [tasks, queued] = [tasksOf(plot), queuedOf(plot)];
@@ -90,5 +91,6 @@ export function paintStrip(raster: Raster, plot: Place, tick: number, time: Time
   visitors(raster, plot, shown, { x: BED.x + BED.width, bottom: GROUND }, tick);
   if (plot.setup === "blocked") setupSign(raster, 187, 18);
   else if (plot.setup) construction(raster, plot.setup, 183, 28, 17, tick, season);
+  if (walked !== null) reader(raster, plot, walked, GROUND);
   if (time === "night") raster.night();
 }

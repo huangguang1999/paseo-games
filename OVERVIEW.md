@@ -4,7 +4,7 @@ Paseo Games turns your workspaces and agents into a pixel game. The first game i
 
 - **World map**: all your hosts, projects and workspaces as one farm. A project with several workspaces has land of its own; projects with a single workspace share one. A workspace that an agent started stands beside the one it came from, joined by a boardwalk.
 - **Plants**: each agent grows one of 24 plants, and keeps it. Out of 100 agents about 60 grow a common one such as a parsnip, 25 an uncommon one, 12 a rare one, and 3 one of the three that exist only here. A new agent is a sprout, one at work has buds, one waiting for your review is ripe, one you have looked at has only leaves, and one that failed is withered. The longer finished work waits, the more weeds there are.
-- **A strip beside the tabs**: the field of the workspace in front, with who is doing what, how much context each agent has left, and what is still running after a turn. An agent's task list hangs on the notice board, messages that wait for the end of a turn lie in the mailbox, and an agent whose tools failed three times or more in a row works in a mine, with its latest error beside it. Rest the pointer on a farmhand to see how its last reply begins; click to open that agent.
+- **A strip beside the tabs**: the field of the workspace in front, with who is doing what, how much context each agent has left, and what is still running after a turn. An agent's task list hangs on the notice board, messages that wait for the end of a turn lie in the mailbox, and an agent whose tools failed three times or more in a row works in a mine, with its latest error beside it. Rest the pointer on a farmhand to see how its last reply begins; click to open that agent. The one in the straw hat and the teal shirt is you: you walk in when you open a workspace from the map.
 - **Harvest desk**: finished work in one list, with its changes and the last reply. Open it, mark it read, or archive it.
 - **In a chat**: the tools of the current turn as a row of steps, and a receipt when the turn ends.
 - **Morning television and greenhouse pots**: what your scheduled tasks brought in, and when they run next.
@@ -14,7 +14,7 @@ Paseo Games turns your workspaces and agents into a pixel game. The first game i
 
 ## Looks
 
-Pick **Pixel farm** in Settings → Appearance. The mode, day or night (or by the clock), the season, and the interface font (pixel or system) are in the plugin's own settings; each device keeps its own.
+Pick **Pixel farm** in Settings → Appearance. The mode, day or night (or by the clock), the season, the interface font (pixel or system) and whether you have a figure of your own are in the plugin's own settings; each device keeps its own.
 
 | Mode | What it changes |
 | --- | --- |

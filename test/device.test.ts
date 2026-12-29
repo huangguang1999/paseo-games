@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { keptFont, keptMode, keptSeason, keptSounds, keptTime, seasonAt, timeAt } from "../client/core/web/device";
+import { arrivedAt, keptFont, keptMode, keptReader, keptSeason, keptSounds, keptTime, seasonAt, setOut, timeAt } from "../client/core/web/device";
 import { readSeen, writeSeen } from "../client/core/web/seen";
 
 describe("what is kept on this device", () => {
@@ -13,8 +13,8 @@ describe("what is kept on this device", () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it("starts in standard mode, by day, in the pixel font, without sounds", () => {
-    expect([keptMode.read(), keptTime.read(), keptFont.read(), keptSounds.read()]).toEqual(["standard", "day", "pixel", "off"]);
+  it("starts in standard mode, by day, in the pixel font, with a figure of the reader and without sounds", () => {
+    expect([keptMode.read(), keptTime.read(), keptFont.read(), keptReader.read(), keptSounds.read()]).toEqual(["standard", "day", "pixel", "on", "off"]);
     stored.set("paseo-games.mode", "gone");
     expect(keptMode.read()).toBe("standard");
   });
@@ -62,5 +62,28 @@ describe("what is kept on this device", () => {
     expect(readSeen(now)).toBe(now - day);
     vi.stubGlobal("localStorage", undefined);
     expect(readSeen(now)).toBe(now - 5);
+  });
+});
+
+describe("the way from the map", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("leads to the one place that was opened, and is walked once", () => {
+    setOut("a");
+    vi.advanceTimersByTime(300);
+    const arrived = Date.now();
+    expect([arrivedAt("b"), arrivedAt("a")]).toEqual([null, arrived]);
+    // The strip put up again, and the place opened from elsewhere later.
+    vi.advanceTimersByTime(60_000);
+    expect(arrivedAt("a")).toBe(arrived);
+    setOut("a");
+    expect(arrivedAt("a")).toBe(Date.now());
+  });
+
+  it("is forgotten when the place does not open", () => {
+    setOut("a");
+    vi.advanceTimersByTime(60_000);
+    expect(arrivedAt("a")).toBeNull();
   });
 });

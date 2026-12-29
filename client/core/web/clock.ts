@@ -73,21 +73,23 @@ export function playPicture(canvas: HTMLCanvasElement, paint: Paint, moves: bool
   };
 }
 
-const STEP_MS = 180;
-/** How long the last picture stays, so it is seen. */
-const REST_MS = 600;
+/** Whether pictures stand still now: in lite, on a hidden page, and for readers who ask for less motion. */
+export const stands = (): boolean => step === 0 || stillPage();
+
+/** How long each picture of a scene stays, and the last one, so it is seen. */
+const PACE = { step: 180, rest: 600 };
 
 /** Plays a scene once and then says so. Where nothing moves it is over at once. Returns its cleanup. */
-export function playOnce(canvas: HTMLCanvasElement, paint: Paint, steps: number, done: () => void): () => void {
+export function playOnce(canvas: HTMLCanvasElement, paint: Paint, steps: number, done: () => void, pace: typeof PACE = PACE): () => void {
   const paintAt = brush(canvas, paint);
-  if (!paintAt || step === 0 || stillPage()) {
+  if (!paintAt || stands()) {
     done();
     return () => {};
   }
   let next: ReturnType<typeof setTimeout>;
   const play = (at: number) => {
     paintAt(at);
-    next = at + 1 < steps ? setTimeout(play, STEP_MS, at + 1) : setTimeout(done, REST_MS);
+    next = at + 1 < steps ? setTimeout(play, pace.step, at + 1) : setTimeout(done, pace.rest);
   };
   play(0);
   return () => clearTimeout(next);

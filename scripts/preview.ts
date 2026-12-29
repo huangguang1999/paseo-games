@@ -3,7 +3,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, plotHeight, plotWidth, POT, STRIP, type Pot, type Season, type Time } from "../client/core/game";
+import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, plotHeight, plotWidth, POT, STRIP, WALK_STEPS, type Pot, type Season, type Time } from "../client/core/game";
 import { createRaster, type Raster } from "../client/core/picture/raster";
 import type { Place } from "../client/core/world/place";
 import { farmScene } from "../client/games/farm/scene";
@@ -215,7 +215,7 @@ function paintExample(feature: Feature, example: Example, time: Time): Raster {
     farmScene.plot(plot, example.place!, tick, time, "summer", false);
     blit(tile, plot, 0, 8, groundAt);
     const strip = createRaster(STRIP.width, STRIP.height);
-    farmScene.strip(strip, example.place!, tick, time, "summer");
+    farmScene.strip(strip, example.place!, tick, time, "summer", WALK_STEPS);
     blit(tile, strip, 0, 91, flat);
     return tile;
   }
@@ -289,7 +289,7 @@ function seasonPanel(season: Season, time: Time): Raster {
   blit(panel, magnify(freeOnGround, 2), 0, 560);
 
   const strip = createRaster(STRIP.width, STRIP.height);
-  farmScene.strip(strip, sample, 0, time, season);
+  farmScene.strip(strip, sample, 0, time, season, WALK_STEPS);
   const stripCard = createRaster(STRIP.width, STRIP.height);
   blit(stripCard, strip, 0, 0, flat);
   blit(panel, magnify(stripCard, 2), 284, 560);

@@ -34,6 +34,7 @@ export const keptMode = kept("mode", ["standard", "lite", "full"]);
 export const keptTime = kept("time", ["day", "night", "clock"]);
 export const keptSeason = kept("season", ["calendar", "spring", "summer", "autumn", "winter"]);
 export const keptFont = kept("font", ["pixel", "system"]);
+export const keptReader = kept("reader", ["on", "off"]);
 
 const [SUNRISE, SUNSET] = [6, 18];
 /** Day or night as picked, or by this device's clock. */
@@ -50,8 +51,11 @@ export function seasonAt(now: Date): Season {
   return picked === "calendar" ? SEASONS[Math.floor(((now.getMonth() + 1) % 12) / 3)]! : picked;
 }
 
-/** Every connected host brings its own copy of this plugin, and each hears every host's agents. Only the first one on the page rings. */
-const ringers = (): object[] => ((globalThis as { __paseoGamesRingers?: object[] }).__paseoGamesRingers ??= []);
+/** Every connected host brings its own copy of this plugin; this is what they share. */
+const page = globalThis as { __paseoGamesRingers?: object[]; __paseoGamesWay?: { key: string; left: number; arrived: number | null } };
+
+/** Each copy hears every host's agents. Only the first one on the page rings. */
+const ringers = (): object[] => (page.__paseoGamesRingers ??= []);
 
 export function joinRingers(me: object): () => void {
   ringers().push(me);
@@ -60,4 +64,25 @@ export function joinRingers(me: object): () => void {
 
 export function mayRing(me: object): boolean {
   return ringers()[0] === me && keptSounds.read() === "on";
+}
+
+/** A place that has not opened by then was not opened from the map. */
+const WAY_MS = 5_000;
+
+/** The reader leaves the map for a place. */
+export function setOut(key: string): void {
+  page.__paseoGamesWay = { key, left: Date.now(), arrived: null };
+}
+
+/**
+ * When the reader who came from the map arrived in this place: the first time
+ * a strip asks. Null for one who came another way. Kept, for a strip is taken
+ * down and put up again while its workspace opens.
+ */
+export function arrivedAt(key: string): number | null {
+  const way = page.__paseoGamesWay;
+  if (way?.key !== key) return null;
+  const now = Date.now();
+  if (way.arrived === null && now - way.left < WAY_MS) way.arrived = now;
+  return way.arrived;
 }

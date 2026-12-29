@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLOT, plotHeight, plotWidth, POT, STRIP, type Pot, type Season, type Time } from "../client/core/game";
+import { BACKDROP, GROUND_TILE, HOME, LINK, NEWS, PACK_STEPS, PLOT, plotHeight, plotWidth, POT, STRIP, WALK_STEPS, type Pot, type Season, type Time } from "../client/core/game";
 import { createRaster, type Raster } from "../client/core/picture/raster";
 import { ICON_ART } from "../client/core/skin/icon-art";
 import type { Place } from "../client/core/world/place";
@@ -46,12 +46,39 @@ function draw(view: View, fields: Partial<Place>, tick = 0, time: Time = "day"):
   const place = aPlace({ state: "done", ...fields });
   const raster = view === "plot" ? plotRaster(place) : createRaster(STRIP.width, STRIP.height);
   if (view === "plot") farmScene.plot(raster, place, tick, time, "summer", false);
-  else farmScene.strip(raster, place, tick, time, "summer");
+  else farmScene.strip(raster, place, tick, time, "summer", null);
   return raster;
 }
 const hash = (raster: Raster) => createHash("sha1").update(raster.data).digest("hex");
 const print = (...picture: Parameters<typeof draw>) => hash(draw(...picture));
 const VIEWS = ["plot", "strip"] as const;
+
+describe("the reader", () => {
+  const changed = (fields: Partial<Place>) => {
+    const [alone, met] = [null, WALK_STEPS].map((walked) => {
+      const raster = createRaster(STRIP.width, STRIP.height);
+      farmScene.strip(raster, aPlace({ state: "done", ...fields }), 0, "day", "summer", walked);
+      return raster.data;
+    }) as [Uint8ClampedArray, Uint8ClampedArray];
+    return [...new Set(Array.from({ length: STRIP.width * STRIP.height }, (_, at) => at).filter((at) => [0, 1, 2, 3].some((part) => alone[at * 4 + part] !== met[at * 4 + part])).map((at) => at % STRIP.width))];
+  };
+  const crew = Array.from({ length: 12 }, (_, at) => aWorker(`w${at}`, { machines: at === 0 ? 1 : 0, queued: at === 1 ? 2 : 0, tasks: at === 2 ? { done: 1, total: 3 } : null }));
+
+  it("wears what nobody else does", () => {
+    const { reader, ...others } = CLOTHES;
+    for (const part of ["H", "C"] as const) expect(Object.values(others).map((clothes) => clothes[part])).not.toContain(reader[part]);
+  });
+
+  it("stands clear of everything that says something, or not at all", () => {
+    const errands = { out: 1, home: 1 };
+    for (const workers of [[], crew.slice(0, 3), crew]) for (const fields of [{}, { errands }, { water: "gate", errands }, { water: "river", errands, pinned: true }] satisfies Partial<Place>[]) {
+      const columns = changed({ workers, ...fields });
+      expect(columns.length).toBeGreaterThan(8);
+      for (const { x, width } of farmScene.lanes(aPlace({ workers }))) expect(columns.filter((column) => column >= x && column < x + width)).toEqual([]);
+    }
+    for (const taken of [{ heartbeats: 1 }, { setup: "running" }, { setup: "blocked" }] satisfies Partial<Place>[]) expect(changed({ errands, ...taken })).toEqual([]);
+  });
+});
 
 describe("plants", () => {
   it("are drawn twelve wide, in colours each has, and look like no other", () => {
@@ -346,7 +373,7 @@ describe("the seasons", () => {
     home: paint(HOME.width, HOME.height, (raster) => farmScene.home(raster, time, season)),
     earth: paint(GROUND_TILE, GROUND_TILE, (raster) => farmScene.earth(raster, time, season)),
     free: paint(plotWidth(3), plotHeight(1), (raster) => farmScene.free(raster, 7, time, season)),
-    strip: paint(STRIP.width, STRIP.height, (raster) => farmScene.strip(raster, place, 0, time, season)),
+    strip: paint(STRIP.width, STRIP.height, (raster) => farmScene.strip(raster, place, 0, time, season, null)),
   });
   const hashes = (time: Time, season: Season) => Object.fromEntries(Object.entries(scenes(time, season)).map(([name, raster]) => [name, hash(raster)]));
 

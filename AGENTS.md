@@ -38,6 +38,7 @@ Dependencies point one way: games know the core, the core never names a game.
 - A game is one theme. A plugin cannot pick a theme for the reader, so mode, time and season are settings of the plugin that give the same theme other colours and pictures.
 - With the plugin on several connected hosts, the page runs one copy per host. Whatever happens once per page, such as the style sheet or a sound, is done by the first copy to sign up (`client/core/web/`).
 - Time and season come in as arguments, from the reader's settings (`useTime`, `useSeason`). A season changes the land; people, plants and every mark of a state look the same in all four.
+- The reader has a figure of their own in the strip. It says nothing about an agent, so it must not be taken for one, nor stand before anything that does; where there is no room, it stays away.
 - Same place, same picture: use `dice(seed)`, never `Math.random()` or the clock. If `scene.moves(place)` is false, the picture must not depend on `tick`.
 - `:has()` in the style sheet takes only test ids, roles and classes. A test checks this.
 - Do not read a project's files, prompts or replies for a picture, and send nothing anywhere. The box a farmhand speaks in shows the beginning of its last reply as text, read when the pointer rests there and kept nowhere.
