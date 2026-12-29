@@ -12,7 +12,13 @@ export const FIRST_TICK = 7;
 let tick = FIRST_TICK;
 let step = TICKS.standard;
 let timer: ReturnType<typeof setInterval> | null = null;
-const players = new Set<() => void>();
+const players = new Set<{ canvas: HTMLCanvasElement; draw(): void }>();
+/** A long map is mostly out of view, and what is there stands still. */
+const outOfView = new WeakSet<Element>();
+let watching: IntersectionObserver | null = null;
+const watcher = () => (watching ??= new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) outOfView[isIntersecting ? "delete" : "add"](target);
+}));
 
 /** The reader asks for less motion. */
 export const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23,7 +29,7 @@ function wind(): void {
   if (timer !== null) clearInterval(timer);
   timer = run ? setInterval(() => {
     tick += step;
-    for (const player of [...players]) player();
+    for (const { canvas, draw } of [...players]) if (!outOfView.has(canvas)) draw();
   }, PICTURE_MS * step) : null;
 }
 
@@ -67,10 +73,14 @@ export function playPicture(canvas: HTMLCanvasElement, paint: Paint, moves: bool
   const draw = () => paintAt(tick);
   draw();
   if (!moves) return () => {};
-  players.add(draw);
+  const player = { canvas, draw };
+  players.add(player);
+  watcher().observe(canvas);
   if (timer === null) wind();
   return () => {
-    players.delete(draw);
+    players.delete(player);
+    watcher().unobserve(canvas);
+    outOfView.delete(canvas);
     if (players.size === 0) wind();
   };
 }

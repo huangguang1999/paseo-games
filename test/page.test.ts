@@ -7,7 +7,7 @@ import { cabinetWidth, HALL, STRIP, STRIP_LOW_END, STRIP_SCALE, type Scene } fro
 import { Picture, scaleFor } from "../client/core/picture/picture";
 import type { Raster } from "../client/core/picture/raster";
 import { HallScreen } from "../client/core/screens/hall";
-import { setPace } from "../client/core/web/clock";
+import { playPicture, setPace } from "../client/core/web/clock";
 import { createSpeech } from "../client/core/web/speech";
 import { showStrip, startStrip, type StripInfo } from "../client/core/web/strip";
 import { setGames } from "../client/core/look-store";
@@ -39,11 +39,13 @@ vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: shown.archive
 const drawn = new WeakMap<object, string>();
 const sizes = new WeakMap<Element, () => { left: number; right: number; top: number; bottom: number }>();
 let resized = () => {};
+let looked: (entries: ReadonlyArray<{ target: Element; isIntersecting: boolean }>) => void = () => {};
 beforeEach(() => {
   setGames(GAMES);
   setPace("standard");
   vi.stubGlobal("ImageData", function image(this: object, data: Uint8ClampedArray) { return { data }; });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("IntersectionObserver", function observer(this: object, look: typeof looked) { looked = look; return { observe() {}, unobserve() {} }; });
   vi.stubGlobal("ResizeObserver", function observer(this: object, settle: () => void) { resized = settle; return { observe() {}, disconnect() {} }; });
   const set = HTMLCanvasElement.prototype.setAttribute;
   vi.spyOn(HTMLCanvasElement.prototype, "setAttribute").mockImplementation(function wiping(this: HTMLCanvasElement, name: string, value: string) { if (name === "width" || name === "height") drawn.delete(this); set.call(this, name, value); });
@@ -77,6 +79,21 @@ describe("a picture on the page", () => {
       expect(seen).toEqual(pictures.map(({ color }) => `${Array(3).fill(Number(color.slice(1, 3))).join()},255`));
     },
   ), 20_000);
+
+  it("moves only while it is in view", () => {
+    vi.useFakeTimers();
+    const pictures = [0, 1].map(() => ({ canvas: document.createElement("canvas"), paint: vi.fn() }));
+    const stops = pictures.map(({ canvas, paint }) => playPicture(canvas, paint, true));
+    const painted = (seen: readonly boolean[]) => {
+      looked(pictures.map(({ canvas }, at) => ({ target: canvas, isIntersecting: seen[at]! })));
+      for (const { paint } of pictures) paint.mockClear();
+      vi.advanceTimersByTime(1000);
+      return pictures.map(({ paint }) => paint.mock.calls.length > 0);
+    };
+    for (const seen of [[true, false], [false, false], [true, true], [false, true]]) expect(painted(seen)).toEqual(seen);
+    for (const stop of stops) stop();
+    expect(painted([true, true])).toEqual([false, false]);
+  });
 
   it("is as large as its room allows, in whole pixels of the screen", () => always(fc.integer({ min: 1, max: 600 }), fc.integer({ min: 1, max: 3000 }), fc.constantFrom(1, 1.5, 2, 3), (width, room, ratio) => {
     shown.ratio = ratio;
