@@ -7,7 +7,8 @@ export function seedOf(text: string): number {
 
 /** Steady pseudo-random numbers from a seed. */
 export function dice(seed: number): (sides: number) => number {
-  let state = seed || 1;
+  // Only 32 bits of a seed count, and nothing ever comes of 0.
+  let state = seed | 0 || 1;
   return (sides) => {
     state = Math.imul(state ^ (state >>> 15), state | 1);
     state ^= state + Math.imul(state ^ (state >>> 7), state | 61);

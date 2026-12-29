@@ -54,9 +54,10 @@ export function holdLeaving(shown: readonly Estate[], now: readonly Estate[], ar
     const gone = (spot: Spot) => !live.has(spot.place.key) && archived(spot.place);
     if (!estate.spots.some(gone)) return;
     const found = estates.findIndex((each) => each.key === estate.key);
-    const spots = found === -1 ? [] : [...estates[found]!.spots];
+    const { spots: left, ...project } = estates[found] ?? { ...estate, spots: [] };
+    const spots = [...left];
     estate.spots.forEach((spot, index) => { if (gone(spot)) spots.splice(index, 0, { ...spot, leaving: true }); });
-    estates.splice(found === -1 ? at : found, found === -1 ? 0 : 1, { ...estate, spots });
+    estates.splice(found === -1 ? at : found, found === -1 ? 0 : 1, { ...project, spots });
   });
   return estates;
 }

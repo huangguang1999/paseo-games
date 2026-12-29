@@ -22,11 +22,14 @@ export function localDay(date: Date): string {
 export function addDay(state: Stored, date: string, delta: LedgerDelta): Stored {
   const previous = state.days[date] ?? blank();
   const { provider, ...numbers } = delta;
-  const next = { ...previous, providers: { ...previous.providers } };
+  const next = { ...previous };
   for (const key of ["completed", "failed", "added", "removed", "outputTokens", "agents", "archived"] as const) {
     next[key] += numbers[key] ?? 0;
   }
-  if (provider) next.providers[provider] = (next.providers[provider] ?? 0) + (numbers.completed ?? 0) + (numbers.failed ?? 0);
+  if (provider) {
+    const before = Object.hasOwn(previous.providers, provider) ? previous.providers[provider]! : 0;
+    next.providers = { ...previous.providers, [provider]: before + (numbers.completed ?? 0) + (numbers.failed ?? 0) };
+  }
   const days = Object.fromEntries(Object.entries({ ...state.days, [date]: next }).sort(([a], [b]) => b.localeCompare(a)).slice(0, 400));
   return { since: state.since ?? date, days };
 }

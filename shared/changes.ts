@@ -5,13 +5,15 @@ export interface Changes { added: number; removed: number }
 const NONE: Changes = { added: 0, removed: 0 };
 const linesOf = (text: string) => (text === "" ? [] : text.replace(/\n$/, "").split("\n"));
 
+/** An agent may say something else in the place of a diff. */
+const DIFF = /^(?:diff |--- |@@)/m;
+/** The two file names, which stand first or below a line of words. Within a hunk the same signs are a changed `-- ` and `++ `. */
+const NAMES = /(^\s*|\n[a-zA-Z].*\n)--- .*\n\+\+\+ .*/g;
+
 function ofDiff(diff: string): Changes {
-  let [added, removed] = [0, 0];
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("+") && !line.startsWith("+++ ")) added += 1;
-    else if (line.startsWith("-") && !line.startsWith("--- ")) removed += 1;
-  }
-  return { added, removed };
+  const lines = `\n${diff}`.replace(NAMES, "").split("\n");
+  const count = (sign: string) => lines.filter((line) => line.startsWith(sign)).length;
+  return { added: count("+"), removed: count("-") };
 }
 
 /** Lines by content, so an edit that only wraps a block in new lines counts the new ones alone. */
@@ -31,5 +33,5 @@ function ofReplacement(before: string, after: string): Changes {
 export function changesOf(detail: ToolCallDetail): Changes {
   if (detail.type === "write") return { added: linesOf(detail.content ?? "").length, removed: 0 };
   if (detail.type !== "edit") return NONE;
-  return detail.unifiedDiff ? ofDiff(detail.unifiedDiff) : ofReplacement(detail.oldString ?? "", detail.newString ?? "");
+  return DIFF.test(detail.unifiedDiff ?? "") ? ofDiff(detail.unifiedDiff!) : ofReplacement(detail.oldString ?? "", detail.newString ?? "");
 }
