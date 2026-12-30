@@ -2,7 +2,7 @@ import { createStore, type Readable } from "../store";
 import { meanwhile } from "./meanwhile";
 import type { PaseoApi } from "./paseo";
 
-/** What each host's providers are called and which models they offer, as the model picker names them. */
+/** What each host's providers are called and which models they offer, as the model picker names them, and which of them the reader's agent profiles use. */
 
 export interface Offer {
   provider: string;
@@ -21,29 +21,56 @@ const offersOf = (entries: Entries): readonly Offer[] => entries.map(({ provider
   provider, label, base, borrows: source === "custom" && !iconSvg, models: (models ?? []).map((model) => model.label),
 }));
 
-/** Follows one host. Every piece of news is the whole list again. */
-export function followOffers(api: Pick<PaseoApi, "providers">, changed: (offers: readonly Offer[]) => void): () => void {
+/** An agent profile and the provider its agents run on. */
+export type Profile = readonly [profileId: string, provider: string];
+
+/** The config holds keys too. Nothing but these two leaves this line. */
+type Config = Awaited<ReturnType<PaseoApi["config"]["get"]>>["config"];
+const profilesOf = ({ agentProfiles }: Config): readonly Profile[] => (agentProfiles ?? []).map(({ id, provider }) => [id, provider]);
+
+/** Follows a list of which every piece of news is the whole again. */
+function followWhole<Whole>(listen: (hear: (whole: Whole) => void) => () => void, ask: () => Promise<Whole>, changed: (whole: Whole) => void): () => void {
   let live = true;
-  const see = (entries: Entries) => { if (live) changed(offersOf(entries)); };
-  const news = meanwhile<Entries>();
-  const stop = api.providers.subscribe(({ entries }) => { news.note(entries); see(entries); });
-  void news.ask(api.providers.snapshot()).then((heard) => { if (heard) see(heard[1].at(-1) ?? heard[0].entries); });
+  const see = (whole: Whole) => { if (live) changed(whole); };
+  const news = meanwhile<Whole>();
+  const stop = listen((whole) => { news.note(whole); see(whole); });
+  void news.ask(ask()).then((heard) => { if (heard) see(heard[1].at(-1) ?? heard[0]); });
   return () => {
     live = false;
     stop();
   };
 }
 
-type ProvidersApi = Parameters<typeof followOffers>[0];
-/** What several hosts offer. Following them takes no component, for ours are gone while the reader is in the settings, where providers are added. */
-export function createOffers(apiOf: (hostId: string) => ProvidersApi | null): Readable<readonly Offer[]> & { follow(hostIds: readonly string[]): void } {
-  const { read, subscribe, write } = createStore<readonly Offer[]>([]);
-  const byHost = new Map<string, readonly Offer[]>();
+/** What one host offers. */
+export const followOffers = (api: Pick<PaseoApi, "providers">, changed: (offers: readonly Offer[]) => void): (() => void) => followWhole<Entries>(
+  (hear) => api.providers.subscribe(({ entries }) => hear(entries)),
+  async () => (await api.providers.snapshot()).entries,
+  (entries) => changed(offersOf(entries)),
+);
+
+/** The agent profiles of one host. */
+export const followProfiles = (api: Pick<PaseoApi, "config" | "observeEvents">, changed: (profiles: readonly Profile[]) => void): (() => void) => followWhole<readonly Profile[]>(
+  (hear) => {
+    const watch = api.observeEvents(["status.daemon_config_changed"]);
+    watch.subscribe({
+      snapshot() {},
+      update(message) { if (message.type === "status" && message.payload.status === "daemon_config_changed") hear(profilesOf(message.payload.config as Config)); },
+    });
+    return () => void watch.release();
+  },
+  async () => profilesOf((await api.config.get()).config),
+  changed,
+);
+
+/** One list from several hosts. Following them takes no component, for ours are gone while the reader is in the settings, where providers and profiles are added. */
+export function acrossHosts<Api, Item>(apiOf: (hostId: string) => Api | null, followOne: (api: Api, changed: (items: readonly Item[]) => void) => () => void): Readable<readonly Item[]> & { follow(hostIds: readonly string[]): void } {
+  const { read, subscribe, write } = createStore<readonly Item[]>([]);
+  const byHost = new Map<string, readonly Item[]>();
   const stops = new Map<string, () => void>();
   return {
     read,
     subscribe,
-    /** Name the connected hosts only: one that comes back is then read afresh, and what one that left had offered stays until then. */
+    /** Name the connected hosts only: one that comes back is then read afresh, and what one that left had said stays until then. */
     follow(hostIds) {
       for (const [hostId, stop] of stops) {
         if (hostIds.includes(hostId)) continue;
@@ -52,7 +79,7 @@ export function createOffers(apiOf: (hostId: string) => ProvidersApi | null): Re
       }
       for (const hostId of hostIds) {
         const api = stops.has(hostId) ? null : apiOf(hostId);
-        if (api) stops.set(hostId, followOffers(api, (offers) => write([...byHost.set(hostId, offers).values()].flat())));
+        if (api) stops.set(hostId, followOne(api, (items) => write([...byHost.set(hostId, items).values()].flat())));
       }
     },
   };

@@ -8,7 +8,7 @@ import { HOSTS } from "../client/core/skin/brands/hosts";
 import { MAKERS } from "../client/core/skin/brands/makers";
 import { FILE_TYPES } from "../client/core/skin/file-art";
 import { skinCss } from "../client/core/skin/skin-css";
-import type { Offer } from "../client/core/world/providers";
+import type { Offer, Profile } from "../client/core/world/providers";
 import { GAMES } from "../client/games";
 import { always, TIMES } from "./arbitrary";
 import { contrast } from "./helpers";
@@ -85,7 +85,7 @@ const offer = (provider: string, models: readonly string[], borrows = true): Off
 
 describe("marks on the page", () => {
   it("replace a borrowed icon; the sheet of the look sees to a provider's own", () => {
-    const css = brandCss([offer("kimi", ["K3"]), offer("antigravity", ["Gemini"], false), offer("claude", ["Opus"], false)], [["a", "kimi"], ["b", "antigravity"], ["c", "claude"]]);
+    const css = brandCss([offer("kimi", ["K3"]), offer("antigravity", ["Gemini"], false), offer("claude", ["Opus"], false)], [["a", "kimi"], ["b", "antigravity"], ["c", "claude"]], []);
     expect(worn(css, '"model-provider-kimi"')).toBe(brandVar("kimi"));
     expect(worn(css, '"provider-row-kimi"')).toBe(brandVar("kimi"));
     expect(worn(css, '"workspace-tab-agent_a"')).toBe(brandVar("kimi"));
@@ -93,7 +93,7 @@ describe("marks on the page", () => {
   });
 
   it("cover what stood there, a robot too, in the colours of the day and of the night", () => {
-    const rules = brandCss([offer("kimi", ["K3"])], []).split("\n");
+    const rules = brandCss([offer("kimi", ["K3"])], [], []).split("\n");
     const about = rules.filter((rule) => rule.includes('"model-provider-kimi"'));
     for (const rule of about) expect(rule).toContain('"model-provider-kimi"] svg:is(:not(.lucide),.lucide-bot)');
     expect(about.some((rule) => rule.endsWith(">*{visibility:hidden}"))).toBe(true);
@@ -101,36 +101,63 @@ describe("marks on the page", () => {
   });
 
   it("stay away from a model that another provider offers under the same name", () => {
-    const css = brandCss([offer("seed", ["Seed Pro", "Shared"]), offer("opencode", ["Shared"], false)], []);
+    const css = brandCss([offer("seed", ["Seed Pro", "Shared"]), offer("opencode", ["Shared"], false)], [], []);
     expect(worn(css, `${BUTTON}[aria-label$="(Seed Pro)"]`)).toBe(brandVar("seed"));
     expect(css).not.toContain("Shared");
   });
 
   it("are none without such a provider", () => {
-    expect(brandCss([offer("claude", ["Opus"], false)], [["a", "claude"]])).toBe("");
+    expect(brandCss([offer("claude", ["Opus"], false)], [["a", "claude"]], [["p", "claude"]])).toBe("");
+  });
+
+  it("follow an agent profile to its provider, wherever the profile stands", () => {
+    const css = brandCss([offer("kimi", ["K3"]), offer("seed", ["Pro"]), offer("claude", ["Opus"], false)], [], [["p1", "kimi"], ["p2", "seed"], ["p3", "claude"], ["p4", "gone"]]);
+    for (const row of ["model-profile-row-", "agent-profile-row-"]) {
+      expect(worn(css, `"${row}p1"`)).toBe(brandVar("kimi"));
+      expect(worn(css, `"${row}p2"`)).toBe(brandVar("seed"));
+    }
+    for (const many of ["", "s"]) expect(worn(css, `"model-edit-profile${many}-kimi-"`)).toBe(brandVar("kimi"));
+    expect(worn(css, `"agent-profile-page"]:has(${BUTTON}[aria-label$="(Pro)"]) [data-testid="agent-profile-icon-trigger"]`)).toBe(brandVar("seed"));
+    expect(css).not.toMatch(/p[34]"/);
+  });
+
+  it("leave the icon a reader picked for a profile", () => {
+    const about = brandCss([offer("kimi", [])], [], [["p1", "kimi"]]).split("\n").filter((rule) => rule.includes('"model-profile-row-p1"'));
+    expect(about.length).toBeGreaterThan(0);
+    for (const rule of about) expect(rule).toContain('"model-profile-row-p1"] svg:is(:not(.lucide),.lucide-bot)');
+  });
+
+  it("take the room that Paseo gave the icon, at every size it draws one", () => {
+    const css = brandCss([offer("kimi", [])], [], [["p1", "kimi"]]);
+    for (const [size, margin] of [[12, -2], [14, -1], [20, 2]] as const) {
+      expect(css.split("\n").find((rule) => rule.includes(`"agent-profile-row-p1"] svg:is(:not(.lucide),.lucide-bot)[width="${size}"]`))).toMatch(new RegExp(`\\{margin:${margin}px\\}$`));
+      expect(16 + 2 * margin).toBe(size);
+    }
   });
 
   const provider = fc.constantFrom("kimi", "moonshot", "seed", "deepseek", "qwen-local", "agy", "claude", "codex");
   const model = fc.oneof(fc.constantFrom("One", "Two", "Three"), fc.string({ unit: fc.constantFrom('"', "\\", "\n", "\r", "\f", "(", ")", "）", "{", "}", "]", "a", " ") }));
   const offers = fc.array(fc.record({ provider, borrows: fc.boolean(), models: fc.array(model, { maxLength: 4 }) }), { maxLength: 8 });
   const runs = fc.array(fc.tuple(fc.constantFrom("a1", "a2", "a3"), provider), { maxLength: 6 }).map((all) => [...new Map(all)]) as fc.Arbitrary<Run[]>;
+  const profiles = fc.array(fc.tuple(fc.constantFrom("p1", "p2", "p3"), provider), { maxLength: 6 }).map((all) => [...new Map(all)]) as fc.Arbitrary<Profile[]>;
 
-  it("never show one maker's model as another's", () => always(offers, runs, (all, agents) => {
-    const css = brandCss(all, agents);
+  it("never show one maker's model as another's", () => always(offers, runs, profiles, (all, agents, saved) => {
+    const css = brandCss(all, agents, saved);
     const makers = (name: string) => new Set(all.filter(({ models }) => models.includes(name)).map((each) => (each.borrows ? brandOf(each) : null)));
     for (const name of ["One", "Two", "Three"]) {
       const [only, ...more] = makers(name);
       expect(worn(css, `${BUTTON}[aria-label$="(${name})"]`)).toBe(only && more.length === 0 ? brandVar(only) : null);
     }
-    for (const [agent, by] of agents) {
-      const borrows = all.some((each) => each.provider === by && each.borrows);
-      const brand = borrows ? brandOf({ provider: by }) : null;
-      expect(worn(css, `"workspace-tab-agent_${agent}"`)).toBe(brand && brandVar(brand));
-    }
+    const markOf = (by: string) => {
+      const brand = all.some((each) => each.provider === by && each.borrows) ? brandOf({ provider: by }) : null;
+      return brand && brandVar(brand);
+    };
+    for (const [agent, by] of agents) expect(worn(css, `"workspace-tab-agent_${agent}"`)).toBe(markOf(by));
+    for (const [profile, by] of saved) expect(worn(css, `"model-profile-row-${profile}"`)).toBe(markOf(by));
   }));
 
-  it("hold whatever a model is called: no name ends its rule", () => always(offers, runs, (all, agents) => {
-    for (const rule of brandCss(all, agents).split("\n").filter((each) => each && !each.includes("url("))) {
+  it("hold whatever a model is called: no name ends its rule", () => always(offers, runs, profiles, (all, agents, saved) => {
+    for (const rule of brandCss(all, agents, saved).split("\n").filter((each) => each && !each.includes("url("))) {
       const bare = rule.replace(/"(?:[^"\\\n\r\f]|\\[0-9a-f]+ )*"/g, "''");
       expect(bare).toMatch(/^html\[data-games\] [^"{}]+\{[^"{}]+\}$/);
       expect(bare).not.toContain("\\");

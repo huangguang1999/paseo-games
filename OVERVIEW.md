@@ -13,7 +13,7 @@ Paseo Games turns your workspaces and agents into a pixel game. The first game i
 - **Plant hall**: every archived workspace as a potted plant, in a cabinet for its project. The pot holds the rarest plant that grew there, and a number when there were several. Rest the pointer on one for its name; click to open the workspace, where Paseo offers to restore it. The button is on the map, beside the daily shipments.
 - **Seasons**: spring blossom, autumn leaves and winter snow follow the month, or stay on the season you pick.
 - Pixel icons, frames and marks across Paseo.
-- **Makers' marks in pixels**: about 200 model makers, hosts and coding agents, from Claude, Codex and Gemini to Kimi, GLM and OpenRouter, in colours that can be read by day and by night. They take the place of the icons Paseo draws itself. A provider of yours that extends another one wears that one's icon in Paseo; here it gets the mark of the maker that its ID or its name says, in the model picker, on tabs, on the model button and in the provider settings. An icon you set yourself stays as it is. The Command Center does not say which provider a model or an agent belongs to, so there such a provider keeps the mark of the one it extends. Not on phones.
+- **Makers' marks in pixels**: about 200 model makers, hosts and coding agents, from Claude, Codex and Gemini to Kimi, GLM and OpenRouter, in colours that can be read by day and by night. They take the place of the icons Paseo draws itself. A provider of yours that extends another one wears that one's icon in Paseo; here it gets the mark of the maker that its ID or its name says, in the model picker, on tabs, on the model button, on agent profiles and in the provider settings. An icon you set yourself stays as it is. The Command Center does not say which provider a model or an agent belongs to, so there such a provider keeps the mark of the one it extends. Not on phones.
 
 ## Looks
 
@@ -38,6 +38,8 @@ With several hosts, install the same version on each one.
 Everything drawn comes from what Paseo already knows. The plugin sends nothing to any service and does not add prompts or tools to your agents. It writes one file of its own, `plugin-data/paseo-games/ledger.json` in the Paseo home, with counts per day: turns (also per provider), changed lines, output tokens, new agents and archived workspaces. It holds no messages, file names or code.
 
 The strip reads the chats of agents at work to know what they are doing, how far their task list is and which error came last, and it reads the last reply of the farmhand you rest the pointer on. It shows them and keeps none of it.
+
+To give an agent profile the right mark, the plugin asks Paseo for its settings, takes each profile's ID and provider from the answer, and uses nothing else of it.
 
 The plugin SDK has no call for scheduled tasks, for marking work as read or for listing what is archived. For these three the plugin opens a short connection to the same Paseo daemon on the same machine, with the daemon's own client, and closes it afterwards.
 

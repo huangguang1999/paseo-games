@@ -4,7 +4,7 @@ import type { TurnState } from "../client/core/chat/turn";
 import { followTurn } from "../client/core/chat/use-turn";
 import { followDoing, IDLE, type Doing } from "../client/core/world/activity";
 import { followFacts, type HostFacts } from "../client/core/world/facts";
-import { createOffers, followOffers, type Offer } from "../client/core/world/providers";
+import { acrossHosts, followOffers, followProfiles, type Offer, type Profile } from "../client/core/world/providers";
 import { always10, always50 } from "./arbitrary";
 
 /**
@@ -180,6 +180,32 @@ describe("a host followed from the start", () => {
     const providers = { snapshot: () => at.ask(snapshot), subscribe: (listener: (update: unknown) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } };
     return compare(told, happen, at, (changed: (offers: readonly Offer[]) => void) => followOffers({ providers } as never, changed), (offers) => offers);
   }));
+
+  it("has the same agent profiles, and nothing else of the config", () => always10(story(fc.tuple(fc.nat(2), fc.constantFrom("kimi", "seed", null))), (told) => {
+    const at = desk();
+    const saved = new Map<number, string>();
+    const listeners = new Set<(message: unknown) => void>();
+    const config = () => ({ providers: { kimi: { env: { KEY: "secret" } } }, ...(saved.size && { agentProfiles: [...saved].map(([id, provider]) => ({ id: `p${id}`, name: "secret", provider, systemPrompt: "secret" })) }) });
+    const happen = ([id, provider]: readonly [number, string | null]) => {
+      if (provider) saved.set(id, provider);
+      else saved.delete(id);
+      for (const listener of listeners) {
+        listener({ type: "status", payload: { status: "server_info" } });
+        listener({ type: "status", payload: { status: "daemon_config_changed", config: config() } });
+      }
+    };
+    const api = {
+      config: { get: () => at.ask(() => ({ config: config() })) },
+      observeEvents: () => {
+        let mine: ((message: unknown) => void) | null = null;
+        return { subscribe: ({ update }: { update: (message: unknown) => void }) => { listeners.add(mine = update); }, release: async () => { if (mine) listeners.delete(mine); } };
+      },
+    };
+    return compare(told, happen, at, (changed: (profiles: readonly Profile[]) => void) => followProfiles(api as never, (all) => {
+      expect(JSON.stringify(all)).not.toContain("secret");
+      changed(all);
+    }), (profiles) => profiles).then(() => { expect(listeners.size).toBe(0); });
+  }));
 });
 
 describe("hosts that come and go", () => {
@@ -201,7 +227,7 @@ describe("hosts that come and go", () => {
         subscribe: (listener: (update: unknown) => void) => { listeners.get(host)!.add(listener); return () => { listeners.get(host)!.delete(listener); }; },
       },
     } as never : null;
-    const offers = createOffers(apiOf);
+    const offers = acrossHosts(apiOf, followOffers);
     const connect = (hosts: readonly string[]) => { online = hosts; offers.follow(hosts); };
     for (const each of steps) {
       await settled();
