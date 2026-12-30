@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cabinetWidth, HALL, STRIP, STRIP_LOW_END, STRIP_SCALE, type Scene } from "../client/core/game";
 import { Picture, scaleFor } from "../client/core/picture/picture";
 import type { Raster } from "../client/core/picture/raster";
+import { Brands, startBrands } from "../client/core/screens/brands";
 import { HallScreen } from "../client/core/screens/hall";
 import { playPicture, setPace } from "../client/core/web/clock";
 import { createSpeech } from "../client/core/web/speech";
@@ -13,12 +14,13 @@ import { showStrip, startStrip, type StripInfo } from "../client/core/web/strip"
 import { setGames } from "../client/core/look-store";
 import { GAMES } from "../client/games";
 import type { Archived } from "../shared/archive";
+import { archivedRunsRpc, scheduleRunsRpc } from "../shared/runs";
 import { always, always10 } from "./arbitrary";
 import { aPlace, aWorker } from "./helpers";
 
 /** What went wrong on the page before, in a page with sizes of our own: nothing here lays anything out. */
 
-const shown = vi.hoisted(() => ({ ratio: 1, archived: [] as unknown[] }));
+const shown = vi.hoisted(() => ({ ratio: 1, archived: [] as unknown[], agents: [] as unknown[] }));
 vi.mock("react-native", async () => {
   const { createElement: element, useLayoutEffect: laid } = await import("react");
   const flat = (style: unknown): object => (Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : typeof style === "function" ? flat(style({ pressed: false })) : style || {}) as object;
@@ -28,7 +30,7 @@ vi.mock("react-native", async () => {
   };
   return { Platform: { OS: "web" }, PixelRatio: { get: () => shown.ratio }, StyleSheet: { create: (styles: object) => styles }, View: Box, Pressable: Box, Text: Box };
 });
-vi.mock("@getpaseo/plugin/client", () => ({ defineTranslations: (words: unknown) => words, openExternalUrl: vi.fn(), useRpc: () => vi.fn(), useTranslation: () => ({ t: (key: string) => key }), useHosts: () => [], useAgents: () => [], getPaseoClient: vi.fn() }));
+vi.mock("@getpaseo/plugin/client", () => ({ defineTranslations: (words: unknown) => words, openExternalUrl: vi.fn(), useRpc: () => vi.fn(), useTranslation: () => ({ t: (key: string) => key }), useHosts: () => [], useAgents: () => shown.agents, getPaseoClient: vi.fn() }));
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { createElement: element } = await import("react");
   return { Icon: () => null, ScrollView: ({ onScroll, children }: Record<string, any>) => element("section", { onClick: ({ target, detail }: any) => { if (target.tagName === "SECTION") onScroll({ nativeEvent: { contentOffset: { y: detail } } }); } }, children) };
@@ -200,6 +202,53 @@ describe("the strip beside the tabs", () => {
     speech.hush();
     spot.remove();
   }));
+});
+
+describe("whose marks the page shows", () => {
+  it("knows an agent after it is archived, and asks about schedules only while there are any to see", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let schedules = { tasks: [["s1", "kimi"]], reminders: [["s2", "a1"], ["s3", "stranger"]] };
+    const rpc = vi.fn(async (contract: unknown) => (contract === archivedRunsRpc ? { runs: [["old", "kimi"], ["other", "claude"]] } : schedules));
+    const stop = startBrands({
+      rpc,
+      paseo: {
+        providers: { subscribe: () => () => {}, snapshot: async () => ({ entries: [{ provider: "kimi", source: "custom", extends: "claude", models: [] }] }) },
+        config: { get: async () => ({ config: { agentProfiles: [{ id: "p1", provider: "kimi" }] } }) },
+        observeEvents: () => ({ subscribe() {}, release: async () => {} }),
+      },
+    } as never);
+    const places = () => [...document.head.querySelectorAll("style")].map((style) => style.textContent).join("");
+    const root = createRoot(document.body.appendChild(document.createElement("main")));
+    const show = async (...agents: ReadonlyArray<readonly [string, string]>) => {
+      shown.agents = agents.map((run) => ({ key: JSON.stringify(run) }));
+      root.render(createElement(Brands));
+      await settled();
+    };
+    await show();
+    for (const name of ['"old"', '"schedule-row-s1"', '"model-profile-row-p1"']) expect(places()).toContain(name);
+    expect(places()).not.toMatch(/"other"|schedule-row-s[23]/);
+    await show(["a1", "kimi"]);
+    expect(places()).toContain('"schedule-row-s2"');
+    await show();
+    expect(places()).toContain('"a1"');
+
+    const asked = () => rpc.mock.calls.filter(([contract]) => contract === scheduleRunsRpc).length;
+    vi.advanceTimersByTime(60_000);
+    expect(asked()).toBe(1);
+    schedules = { tasks: [["s4", "kimi"]], reminders: [] };
+    document.querySelector("main")!.insertAdjacentHTML("afterend", '<p data-testid="schedule-row-s4"></p>');
+    vi.advanceTimersByTime(5000);
+    await settled();
+    expect(asked()).toBe(2);
+    expect(places()).toContain('"schedule-row-s4"');
+    expect(places()).not.toContain("schedule-row-s1");
+
+    root.unmount();
+    stop();
+    vi.advanceTimersByTime(60_000);
+    expect(asked()).toBe(2);
+    expect(places()).toBe("");
+  });
 });
 
 describe("the hall's page", () => {

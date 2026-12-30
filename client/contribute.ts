@@ -27,7 +27,7 @@ export function contributeGames(client: PluginClientContext): () => void {
   stops.push(contributePages(client));
   if (Platform.OS === "web") {
     const keepPace = () => setPace(worn()?.look.mode ?? "standard");
-    stops.push(followPage(), startStrip(), startBrands(client.paseo), subscribeWorn(keepPace));
+    stops.push(followPage(), startStrip(), startBrands(client), subscribeWorn(keepPace));
     keepPace();
     stops.push(client.addSettingsScreen({ id: "look", title: messages.message("settings"), icon: "Palette", Component: () => createElement(SettingsScreen, { client }) }));
   }

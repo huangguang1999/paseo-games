@@ -20,7 +20,7 @@ export interface HostDaemon {
   listArchivedWorkspaces(options: { limit: number; before?: { archivedAt: string; workspaceId: string } }): Promise<{ workspaces: ArchivedWorkspacePayload[]; hasMore: boolean }>;
   fetchAgents(options: {
     filter: { includeArchived: true; archivedOnly: true }; sort: Array<{ key: "created_at"; direction: "asc" }>; page: { limit: number; cursor?: string };
-  }): Promise<{ entries: Array<{ agent: { id: string; workspaceId?: string | null } }>; pageInfo: { hasMore: boolean; nextCursor: string | null } }>;
+  }): Promise<{ entries: Array<{ agent: { id: string; provider: string; workspaceId?: string | null } }>; pageInfo: { hasMore: boolean; nextCursor: string | null } }>;
 }
 
 const hostRequire = () => (process.argv[1] ? createRequire(process.argv[1]) : null);

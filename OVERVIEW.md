@@ -13,7 +13,7 @@ Paseo Games turns your workspaces and agents into a pixel game. The first game i
 - **Plant hall**: every archived workspace as a potted plant, in a cabinet for its project. The pot holds the rarest plant that grew there, and a number when there were several. Rest the pointer on one for its name; click to open the workspace, where Paseo offers to restore it. The button is on the map, beside the daily shipments.
 - **Seasons**: spring blossom, autumn leaves and winter snow follow the month, or stay on the season you pick.
 - Pixel icons, frames and marks across Paseo.
-- **Makers' marks in pixels**: about 200 model makers, hosts and coding agents, from Claude, Codex and Gemini to Kimi, GLM and OpenRouter, in colours that can be read by day and by night. They take the place of the icons Paseo draws itself. A provider of yours that extends another one wears that one's icon in Paseo; here it gets the mark of the maker that its ID or its name says, in the model picker, on tabs, on the model button, on agent profiles and in the provider settings. An icon you set yourself stays as it is. The Command Center does not say which provider a model or an agent belongs to, so there such a provider keeps the mark of the one it extends. Not on phones.
+- **Makers' marks in pixels**: about 200 model makers, hosts and coding agents, from Claude, Codex and Gemini to Kimi, GLM and OpenRouter, in colours that can be read by day and by night. They take the place of the icons Paseo draws itself. A provider of yours that extends another one wears that one's icon in Paseo; here it gets the mark of the maker that its ID or its name says, wherever Paseo's page tells which provider, agent, profile or scheduled task a place belongs to: in the model picker, on tabs, on the model button, on agent profiles, in the provider settings, and in the lists of subagents, archived agents, scheduled tasks and sessions to import. An icon you set yourself stays as it is. Not on phones.
 
 ## Looks
 
@@ -39,7 +39,7 @@ Everything drawn comes from what Paseo already knows. The plugin sends nothing t
 
 The strip reads the chats of agents at work to know what they are doing, how far their task list is and which error came last, and it reads the last reply of the farmhand you rest the pointer on. It shows them and keeps none of it.
 
-To give an agent profile the right mark, the plugin asks Paseo for its settings, takes each profile's ID and provider from the answer, and uses nothing else of it.
+To give agent profiles, archived agents and scheduled tasks the right mark, the plugin reads the ID and the provider of each. For the profiles it asks Paseo for its settings and uses nothing else of the answer.
 
 The plugin SDK has no call for scheduled tasks, for marking work as read or for listing what is archived. For these three the plugin opens a short connection to the same Paseo daemon on the same machine, with the daemon's own client, and closes it afterwards.
 
@@ -52,4 +52,5 @@ Sounds for finished, failed and waiting agents are off until you turn them on in
 - There is no fishing on phones, and the plant hall shows no names there until you open a workspace. Fishing also needs your figure, so it is not there in lite mode, where the strip has no room for you, or while your device asks for less motion.
 - The daily page counts from the day you install the plugin, and only for the host it is on. The plant hall also shows one host, with everything archived there before you installed the plugin.
 - Archiving from the harvest desk takes one click. If a workspace holds work that would be lost, the desk lists it and waits for your decision.
+- Where Paseo's page does not tell the provider, one that extends another keeps the icon of the one it extends: on agents listed under a workspace in the Command Center, on the button that says who sent a message, and on subagents that a coding agent started without Paseo. The same goes for two providers of different makers whose names or models cannot be told apart.
 - A few of Paseo's own marks can only be redrawn through its page structure, so a new Paseo version may show some of its original icons until the plugin is updated.

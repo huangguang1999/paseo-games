@@ -43,7 +43,7 @@ const HEADER_HEIGHT = 36;
 /** The sheet behind a tab's menu, as large as the window, is a button of that name too; only a tab says whether it is selected. */
 const TAB = `button${idStart("workspace-tab-")}[aria-selected]`;
 /** Where Paseo lays a state over the corner of a mark: the mark is this box's first child. */
-export const MARK_BOX = ">div>div:first-child>div";
+const MARK_BOX = ">div>div:first-child>div";
 const PALETTE_ROW = idStart("command-center-workspace-");
 const NEW_PAGE = `div:has(>${id("new-workspace-header")})`;
 const NEW_FORM = `${id("new-workspace-header")}+div>div>div:first-child`;
@@ -164,7 +164,7 @@ export function skinCss({ game, look }: Worn): string {
     add(FILE_ICONS.map((icon) => `${icon}:has(path[d^="${type.path}"])`), `--games-file:${picture}`);
   }
 
-  rules.push(ownBrandCss(time));
+  rules.push(ownBrandCss(time, iconImage(drawings.worker, icons)));
 
   // Corners: square everywhere; lite keeps the smallest rounding.
   add("body *", `border-radius:${lite ? 2 : 0}px!important`);

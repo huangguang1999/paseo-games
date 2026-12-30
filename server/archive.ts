@@ -17,22 +17,23 @@ async function readWorkspaces(daemon: HostDaemon): Promise<ArchivedWorkspacePayl
 }
 
 type ArchivedAgent = Awaited<ReturnType<HostDaemon["fetchAgents"]>>["entries"][number]["agent"];
-/** The archived agents by workspace: the list of workspaces names only the one used last. */
-async function readAgents(daemon: HostDaemon): Promise<ReadonlyMap<string | null | undefined, readonly ArchivedAgent[]>> {
+export async function archivedAgents(daemon: HostDaemon): Promise<ArchivedAgent[]> {
   const found: ArchivedAgent[] = [];
   for (let cursor: string | null = null; ;) {
     const { entries, pageInfo }: Awaited<ReturnType<HostDaemon["fetchAgents"]>> = await daemon.fetchAgents({
       filter: { includeArchived: true, archivedOnly: true }, sort: [{ key: "created_at", direction: "asc" }], page: { limit: PAGE, ...(cursor && { cursor }) },
     });
     found.push(...entries.map(({ agent }) => agent));
-    if (!pageInfo.hasMore || !pageInfo.nextCursor) return grouped(found, ({ workspaceId }) => workspaceId);
+    if (!pageInfo.hasMore || !pageInfo.nextCursor) return found;
     cursor = pageInfo.nextCursor;
   }
 }
 
 export function readArchive(connect: typeof withHostDaemon = withHostDaemon): Promise<Archived[]> {
   return connect(async (daemon) => {
-    const [workspaces, agents] = await Promise.all([readWorkspaces(daemon), readAgents(daemon)]);
+    const [workspaces, all] = await Promise.all([readWorkspaces(daemon), archivedAgents(daemon)]);
+    // The list of workspaces names only the agent used last.
+    const agents = grouped(all, ({ workspaceId }) => workspaceId);
     return workspaces.map(({ workspaceId, name, projectId, projectName, archivedAt }) => ({
       id: workspaceId, name, projectId, project: projectName ?? "", archivedAt, agents: (agents.get(workspaceId) ?? []).map(({ id }) => id),
     }));

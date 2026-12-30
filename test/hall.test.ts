@@ -5,7 +5,9 @@ import { floorsOf } from "../client/core/world/hall";
 import { plantOf, rarestOf } from "../client/games/farm/plants";
 import { readArchive } from "../server/archive";
 import type { HostDaemon } from "../server/daemon";
+import { readArchivedRuns, readScheduleRuns } from "../server/runs";
 import { archiveRpc, type Archived } from "../shared/archive";
+import { archivedRunsRpc, scheduleRunsRpc } from "../shared/runs";
 import { speak } from "./helpers";
 
 const kept = (project: string, count: number): Archived[] => Array.from({ length: count }, (_, at) => ({ id: `${project}-${at}`, name: `${project} ${at}`, projectId: project, project, archivedAt: "2026-12-01T00:00:00.000Z", agents: [`${project}-${at}-agent`] }));
@@ -16,7 +18,7 @@ describe("reading the archive", () => {
   it("goes on until nothing older is left, and finds every agent of a workspace", async () => {
     const pages = [[workspace("c", "3"), workspace("b", "2")], [workspace("a", "1")]];
     const listArchivedWorkspaces = vi.fn<HostDaemon["listArchivedWorkspaces"]>(async ({ before }) => ({ workspaces: pages[before ? 1 : 0]!, hasMore: !before }));
-    const agent = (id: string, workspaceId: string | null) => ({ agent: { id, workspaceId } });
+    const agent = (id: string, workspaceId: string | null) => ({ agent: { id, provider: "claude", workspaceId } });
     const fetchAgents = vi.fn<HostDaemon["fetchAgents"]>(async ({ page }) => (page.cursor
       ? { entries: [agent("c2", "c"), agent("lost", null)], pageInfo: { hasMore: false, nextCursor: null } }
       : { entries: [agent("c1", "c"), agent("b1", "b"), agent("elsewhere", "open")], pageInfo: { hasMore: true, nextCursor: "next" } }));
@@ -24,6 +26,32 @@ describe("reading the archive", () => {
     expect(workspaces.map(({ id, agents }) => [id, agents])).toEqual([["c", ["c1", "c2"]], ["b", ["b1"]], ["a", []]]);
     expect(listArchivedWorkspaces.mock.calls.map(([{ before }]) => before)).toEqual([undefined, { archivedAt: "2", workspaceId: "b" }]);
     expect(archiveRpc.output.parse({ workspaces })).toEqual({ workspaces });
+  });
+});
+
+describe("who runs what the page names without a provider", () => {
+  const asking = (daemon: Partial<HostDaemon>) => async <Result>(work: (daemon: HostDaemon) => Promise<Result>) => work(daemon as HostDaemon);
+  const silent = async (): Promise<never> => { throw new Error("no daemon"); };
+
+  it("is every archived agent, however many answers that takes, and nothing else about them", async () => {
+    const agent = (id: string, provider: string) => ({ agent: { id, provider, title: "Private" } });
+    const runs = await readArchivedRuns(asking({ fetchAgents: async ({ page }) => (page.cursor
+      ? { entries: [agent("c", "seed")], pageInfo: { hasMore: false, nextCursor: null } }
+      : { entries: [agent("a", "kimi"), agent("b", "claude")], pageInfo: { hasMore: true, nextCursor: "next" } }) }));
+    expect(runs).toEqual([["a", "kimi"], ["b", "claude"], ["c", "seed"]]);
+    expect(archivedRunsRpc.output.parse({ runs })).toEqual({ runs });
+    expect(await readArchivedRuns(silent)).toEqual([]);
+  });
+
+  it("is a schedule's own provider, or the agent it reminds", async () => {
+    const schedules = [
+      { id: "s1", prompt: "Private", target: { type: "new-agent", config: { provider: "kimi", cwd: "/private" } } },
+      { id: "s2", prompt: "Private", target: { type: "agent", agentId: "a" } },
+    ];
+    const runs = await readScheduleRuns(asking({ scheduleList: async () => ({ schedules }) as never }));
+    expect(runs).toEqual({ tasks: [["s1", "kimi"]], reminders: [["s2", "a"]] });
+    expect(scheduleRunsRpc.output.parse(runs)).toEqual(runs);
+    expect(await readScheduleRuns(silent)).toEqual({ tasks: [], reminders: [] });
   });
 });
 
